@@ -4,6 +4,7 @@ import logging
 import traceback
 from collections import deque
 from flask import Flask, send_file, request, jsonify
+import check_code
 
 server_logs = deque(maxlen=200)
 
@@ -273,6 +274,14 @@ def api_declare():
         'wild_joker': room['wild_joker'],
         'open_top': room['open_deck'][-1]
     })
+    
+
+@app.route('/check_code')
+@app.route('/check-code')
+def route_check_code():
+    output = check_code.run_checks()
+    return f"<pre style='background:#0b0f19;color:#38bdf8;padding:16px;font-family:monospace;font-size:13px;'>{output}</pre>"
+    
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
