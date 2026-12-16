@@ -1,6 +1,4 @@
-
-      
-  <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -20,7 +18,7 @@
 
     .modes { display: flex; gap: 16px; justify-content: center; align-items: center; flex: 1; }
     .mode-card { width: 160px; height: 150px; background: #243356; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #3c5385; text-align: center; }
-    .mode-card:hover { border-color: #4caf50; transform: scale(1.04); }
+    .mode-card:hover, .mode-card:active { border-color: #4caf50; transform: scale(1.04); }
 
     table { width: 100%; border-collapse: collapse; margin-top: 10px; background: #1c2742; font-size: 14px; }
     th, td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #2e3e66; }
@@ -50,13 +48,7 @@
     .group-label { width: 100%; text-align: center; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 4px; margin-top: 3px; cursor: pointer; }
     .lbl-valid { background: #65a30d; color: #fff; }
     .lbl-invalid { background: #dc2626; color: #fff; }
-
     .status-bar { background: rgba(0,0,0,0.65); padding: 4px 10px; border-radius: 14px; font-size: 12px; }
-
-    /* Live Debug Log Drawer */
-    #log-drawer { display: none; position: fixed; bottom: 0; left: 0; width: 100%; height: 35vh; background: rgba(10, 15, 28, 0.96); border-top: 2px solid #38bdf8; z-index: 9999; flex-direction: column; }
-    #log-header { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: #1e293b; font-size: 12px; font-weight: bold; }
-    #log-content { flex: 1; overflow-y: auto; padding: 8px 12px; font-family: monospace; font-size: 11px; color: #a7f3d0; white-space: pre-wrap; }
   </style>
 </head>
 <body>
@@ -66,7 +58,7 @@
     <div class="topbar">
       <div><strong id="player-name">USER_99710</strong> | <span style="color:#4caf50;">Ready ●</span></div>
       <div>
-        <button class="btn-gray" onclick="toggleLogs()">Logs</button>
+        <button class="btn-gray" onclick="window.open('/logs', '_blank')">Logs</button>
         <button class="btn-green">ADD CASH</button>
       </div>
     </div>
@@ -81,7 +73,7 @@
     <div class="topbar">
       <button class="btn-orange" onclick="showScreen('lobby-screen')">← Back</button>
       <h3>Pool Rummy Tables</h3>
-      <button class="btn-gray" onclick="toggleLogs()">Logs</button>
+      <button class="btn-gray" onclick="window.open('/logs', '_blank')">Logs</button>
     </div>
     <table>
       <thead>
@@ -106,7 +98,7 @@
         <button class="btn-orange" onclick="createNewGroup()">+ Group</button>
         <button class="btn-green" onclick="discardSelected()">Discard</button>
         <button class="btn-red" onclick="declareShow()">Declare</button>
-        <button class="btn-gray" onclick="toggleLogs()">Logs</button>
+        <button class="btn-gray" onclick="window.open('/logs', '_blank')">Logs</button>
       </div>
     </div>
 
@@ -136,48 +128,25 @@
     </div>
   </div>
 
-  <!-- LIVE DEBUG LOG CONSOLE -->
-  <div id="log-drawer">
-    <div id="log-header">
-      <span>Live App & API Logs</span>
-      <div>
-        <button class="btn-orange" style="padding:3px 8px;" onclick="document.getElementById('log-content').innerHTML=''">Clear</button>
-        <button class="btn-red" style="padding:3px 8px;" onclick="toggleLogs()">Close ✕</button>
-      </div>
-    </div>
-    <div id="log-content"></div>
-  </div>
-
 <script>
-  function addLog(msg, isErr = false) {
-    const box = document.getElementById('log-content');
-    const time = new Date().toLocaleTimeString();
-    const line = document.createElement('div');
-    line.style.color = isErr ? '#fca5a5' : '#a7f3d0';
-    line.textContent = `[${time}] ${msg}`;
-    box.appendChild(line);
-    box.scrollTop = box.scrollHeight;
-  }
-
   window.onerror = function(message, source, lineno) {
-    addLog(`JS ERROR (Line ${lineno}): ${message}`, true);
+    alert('JS Error (Line ' + lineno + '): ' + message);
+    fetch('/api/client-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ msg: 'JS Error (Line ' + lineno + '): ' + message })
+    });
   };
-
-  function toggleLogs() {
-    const drawer = document.getElementById('log-drawer');
-    drawer.style.display = (drawer.style.display === 'flex') ? 'none' : 'flex';
-  }
 
   const username = "USER_" + Math.floor(10000 + Math.random() * 90000);
   document.getElementById('player-name').innerText = username;
-  addLog(`Client initialized as ${username}`);
 
   const RANK_ORDER = {'A':1,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'J':11,'Q':12,'K':13,'PJ':99};
   const PTS_MAP = {'A':10,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'J':10,'Q':10,'K':10,'PJ':0};
 
   let currentRoom = null;
   let wildRank = '';
-  let cardGroups = []; // Array of arrays of card objects
+  let cardGroups = new Array();
   let selectedCardId = null;
 
   function showScreen(id) {
@@ -190,12 +159,12 @@
   }
 
   function initDefaultGroups(cards) {
-    cardGroups = [
+    cardGroups = new Array(
       cards.slice(0, 3),
       cards.slice(3, 7),
       cards.slice(7, 10),
       cards.slice(10, 13)
-    ].filter(g => g.length > 0);
+    ).filter(g => g.length > 0);
   }
 
   function renderPlayersBar(players) {
@@ -204,7 +173,22 @@
       .join('');
   }
 
+  async function apiCall(endpoint, payload) {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      alert(data.error || 'Server error');
+      return null;
+    }
+    return data;
+  }
+
   async function joinGame(poolType, maxPlayers) {
+
     showScreen('game-screen');
     document.getElementById('room-title').innerText = `${poolType} Pool (${maxPlayers}P)`;
     document.getElementById('turn-indicator').innerText = 'Dealing cards...';
