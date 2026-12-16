@@ -4,34 +4,35 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pool Rummy</title>
-  <script src="https://socket.io"></script>
   <style>
     * { box-sizing: border-box; font-family: Arial, sans-serif; margin: 0; padding: 0; }
     body { background: #141b2d; color: #fff; overflow: hidden; }
-    .screen { display: none; width: 100vw; height: 100vh; padding: 12px; }
+    .screen { display: none; width: 100vw; height: 100vh; padding: 10px; }
     .active { display: flex; flex-direction: column; }
 
-    .topbar { display: flex; justify-content: space-between; align-items: center; background: #1f2a44; padding: 8px 14px; border-radius: 8px; gap: 8px; flex-wrap: wrap; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; background: #1f2a44; padding: 8px 14px; border-radius: 8px; gap: 8px; }
     .btn-green { background: #4caf50; color: white; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
     .btn-orange { background: #e69d35; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; }
 
     .modes { display: flex; gap: 16px; justify-content: center; align-items: center; flex: 1; }
-    .mode-card { width: 160px; height: 160px; background: #243356; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #3c5385; text-align: center; }
+    .mode-card { width: 160px; height: 150px; background: #243356; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #3c5385; text-align: center; }
     .mode-card:hover { border-color: #4caf50; transform: scale(1.04); }
 
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; background: #1c2742; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; background: #1c2742; font-size: 14px; }
     th, td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #2e3e66; }
     th { background: #2b3b63; }
 
-    .felt { flex: 1; margin: 8px auto; width: 98%; background: radial-gradient(#267d3e, #144d24); border: 8px solid #3b2618; border-radius: 90px; position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 14px 8px; }
-    .center-decks { display: flex; gap: 16px; align-items: center; }
-    .deck-box { width: 64px; height: 88px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; border: 2px dashed rgba(255,255,255,0.4); font-size: 13px; }
+    .felt { flex: 1; margin: 6px auto; width: 98%; background: radial-gradient(#267d3e, #144d24); border: 8px solid #3b2618; border-radius: 80px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 10px 8px; }
+    .opponents-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .seat-badge { background: rgba(0,0,0,0.65); border: 1px solid #4caf50; padding: 4px 10px; border-radius: 14px; font-size: 12px; }
+    .center-decks { display: flex; gap: 18px; align-items: center; }
+    .deck-box { width: 62px; height: 84px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; border: 2px dashed rgba(255,255,255,0.4); font-size: 13px; }
     .closed-deck { background: #2c3e75; border: 2px solid #fff; }
-    .card { width: 58px; height: 82px; background: #fff; color: #111; border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; padding: 5px; font-weight: bold; font-size: 16px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.4); user-select: none; }
+    .card { width: 54px; height: 78px; background: #fff; color: #111; border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px; font-weight: bold; font-size: 15px; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.45); user-select: none; }
     .card.red { color: #d32f2f; }
     .card.selected { transform: translateY(-12px); border: 2px solid #ffeb3b; }
-    .hand-area { display: flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; justify-content: center; }
-    .status-bar { background: rgba(0,0,0,0.6); padding: 5px 12px; border-radius: 16px; font-size: 12px; text-align: center; }
+    .hand-area { display: flex; gap: 3px; align-items: flex-end; flex-wrap: wrap; justify-content: center; }
+    .status-bar { background: rgba(0,0,0,0.65); padding: 5px 12px; border-radius: 16px; font-size: 12px; text-align: center; }
   </style>
 </head>
 <body>
@@ -39,12 +40,12 @@
   <!-- SCREEN 1: MAIN LOBBY -->
   <div id="lobby-screen" class="screen active">
     <div class="topbar">
-      <div><strong id="player-name">USER_99710</strong> | <span id="conn-status" style="color:#ffeb3b;">Connecting...</span></div>
+      <div><strong id="player-name">USER_99710</strong> | <span style="color:#4caf50;">Ready ●</span></div>
       <div><button class="btn-green">ADD CASH</button></div>
     </div>
     <div class="modes">
       <div class="mode-card" onclick="showScreen('list-screen')"><h2>Pool Rummy</h2><p>101 / 201 Pool</p></div>
-      <div class="mode-card" onclick="showScreen('list-screen')"><h2>Practice</h2><p>Bot Table</p></div>
+      <div class="mode-card" onclick="showScreen('list-screen')"><h2>Practice</h2><p>Instant Bot Demo</p></div>
     </div>
   </div>
 
@@ -72,7 +73,7 @@
   <div id="game-screen" class="screen">
     <div class="topbar">
       <div id="room-title" style="font-size:13px;font-weight:bold;">Pool Rummy</div>
-      <div id="turn-indicator" class="status-bar">Assigning bots...</div>
+      <div id="turn-indicator" class="status-bar">Starting...</div>
       <div>
         <button class="btn-orange" onclick="sortHand()">Sort</button>
         <button class="btn-green" onclick="discardSelected()">Discard</button>
@@ -80,7 +81,7 @@
     </div>
 
     <div class="felt">
-      <div id="opponents-bar" class="status-bar">Seating players...</div>
+      <div id="opponents-bar" class="opponents-row"></div>
 
       <div class="center-decks">
         <div style="text-align:center;">
@@ -89,11 +90,11 @@
         </div>
         <div style="text-align:center;">
           <small>Closed Deck</small>
-          <div class="deck-box closed-deck" onclick="drawClosed()">ROZ</div>
+          <div class="deck-box closed-deck" onclick="drawCard('closed')">ROZ</div>
         </div>
         <div style="text-align:center;">
           <small>Open Deck</small>
-          <div id="open-slot" class="deck-box" onclick="drawOpen()">-</div>
+          <div id="open-slot" class="deck-box" onclick="drawCard('open')">-</div>
         </div>
       </div>
 
@@ -102,7 +103,6 @@
   </div>
 
 <script>
-  const socket = io({ transports: ['websocket', 'polling'] });
   const username = "USER_" + Math.floor(10000 + Math.random() * 90000);
   document.getElementById('player-name').innerText = username;
 
@@ -110,58 +110,36 @@
   let myHand = [];
   let selectedCardId = null;
 
-  socket.on('connect', () => {
-    document.getElementById('conn-status').innerText = 'Online ●';
-    document.getElementById('conn-status').style.color = '#4caf50';
-  });
-
-  socket.on('disconnect', () => {
-    document.getElementById('conn-status').innerText = 'Reconnecting...';
-    document.getElementById('conn-status').style.color = '#ff5252';
-  });
-
   function showScreen(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById(id).classList.add('active');
   }
 
-  function joinGame(poolType, maxPlayers) {
+  async function joinGame(poolType, maxPlayers) {
     showScreen('game-screen');
     document.getElementById('room-title').innerText = `${poolType} Pool (${maxPlayers}P)`;
-    socket.emit('join_table', { pool_type: poolType, max_players: maxPlayers, username });
-  }
+    document.getElementById('turn-indicator').innerText = 'Dealing cards...';
 
-  socket.on('room_update', (data) => {
-    currentRoom = data.room_id;
-    document.getElementById('opponents-bar').innerText =
-      data.players.map(p => `${p.name}${p.is_bot ? ' (Bot)' : ''} [PTS:${p.pts}]`).join(' | ');
-  });
+    const res = await fetch('/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pool_type: poolType, max_players: maxPlayers, username })
+    });
+    const data = await res.json();
 
-  socket.on('deal_cards', (data) => {
     currentRoom = data.room_id;
     myHand = data.hand;
+    selectedCardId = null;
+
+    document.getElementById('opponents-bar').innerHTML = data.players
+      .map(p => `<div class="seat-badge">${p.name}${p.is_bot ? ' 🤖' : ' (You)'} | PTS: ${p.pts}</div>`)
+      .join('');
+
     renderCardBox('wild-slot', data.wild_joker);
     renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText =
-      data.active_player === username ? 'YOUR TURN: Draw a card' : `Turn: ${data.active_player}`;
+    document.getElementById('turn-indicator').innerText = 'YOUR TURN: Tap Closed or Open Deck';
     renderHand();
-  });
-
-  socket.on('card_drawn', (data) => {
-    myHand.push(data.card);
-    document.getElementById('turn-indicator').innerText = 'Select 1 card & tap Discard';
-    renderHand();
-  });
-
-  socket.on('open_deck_updated', (data) => {
-    renderCardBox('open-slot', data.open_top);
-  });
-
-  socket.on('turn_changed', (data) => {
-    renderCardBox('open-slot', data.open_top);
-    const label = data.active_player === username ? 'YOUR TURN: Draw a card' : `Turn: ${data.active_player}`;
-    document.getElementById('turn-indicator').innerText = data.bot_action ? `${data.bot_action} → ${label}` : label;
-  });
+  }
 
   function renderCardBox(elementId, card) {
     const box = document.getElementById(elementId);
@@ -192,23 +170,39 @@
     renderHand();
   }
 
-  function drawClosed() {
-    if (myHand.length !== 13) return alert('Already drew a card! Select 1 card and tap Discard.');
-    socket.emit('draw_closed', { room_id: currentRoom });
+  async function drawCard(source) {
+    if (myHand.length !== 13) return alert('Select 1 card and tap Discard first!');
+    const res = await fetch('/api/draw', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room_id: currentRoom, source })
+    });
+    const data = await res.json();
+    if (data.card) {
+      myHand.push(data.card);
+      renderCardBox('open-slot', data.open_top);
+      document.getElementById('turn-indicator').innerText = 'Tap a card in hand → Tap Discard';
+      renderHand();
+    }
   }
 
-  function drawOpen() {
-    if (myHand.length !== 13) return alert('Already drew a card! Select 1 card and tap Discard.');
-    socket.emit('draw_open', { room_id: currentRoom });
-  }
+  async function discardSelected() {
+    if (myHand.length !== 14) return alert('Draw a card from Closed or Open Deck first!');
+    if (!selectedCardId) return alert('Tap a card in your hand first!');
 
-  function discardSelected() {
-    if (myHand.length !== 14) return alert('Draw from Closed or Open Deck first!');
-    if (!selectedCardId) return alert('Tap a card in your hand to select it first!');
-    socket.emit('discard_card', { room_id: currentRoom, card_id: selectedCardId });
-    myHand = myHand.filter(c => c.id !== selectedCardId);
-    selectedCardId = null;
-    renderHand();
+    const res = await fetch('/api/discard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room_id: currentRoom, card_id: selectedCardId })
+    });
+    const data = await res.json();
+    if (data.open_top) {
+      myHand = myHand.filter(c => c.id !== selectedCardId);
+      selectedCardId = null;
+      renderCardBox('open-slot', data.open_top);
+      document.getElementById('turn-indicator').innerText = `${data.last_bot_action} → YOUR TURN`;
+      renderHand();
+    }
   }
 </script>
 </body>
