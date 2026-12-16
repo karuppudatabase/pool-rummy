@@ -3,7 +3,7 @@ import random
 import logging
 import traceback
 from collections import deque
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, send_file, request, jsonify
 
 server_logs = deque(maxlen=200)
 
@@ -17,8 +17,17 @@ mem_handler = MemoryLogHandler()
 mem_handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s'))
 logger.addHandler(mem_handler)
 
+app = Flask(__name__)
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+def find_file(filename):
+    for root, dirs, files in os.walk(BASE_DIR):
+        if '.venv' in root or '.git' in root:
+            continue
+        if filename in files:
+            return os.path.join(root, filename)
+    return None
 
 SUITS = ['♠', '♥', '♦', '♣']
 RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
@@ -55,7 +64,7 @@ def deal_new_round(room):
 @app.errorhandler(404)
 def handle_404(e):
     logger.warning(f"404 Not Found: {request.path}")
-    return jsonify({'error': f'Route {request.path} not found. Check available routes: /, /logs, /api/join'}), 404
+    return jsonify({'error': f'Route {request.path} not found'}), 404
 
 @app.errorhandler(Exception)
 def handle_exception(e):
@@ -63,18 +72,29 @@ def handle_exception(e):
     logger.error(f"Server Error: {err_trace}")
     return jsonify({'error': str(e), 'trace': err_trace}), 500
 
-app = Flask(__name__, template_folder='.', static_folder='.', static_url_path='')
-
 @app.route('/')
 def index():
-    for path in ['templates/index.html', 'Template/index.html', 'index.html']:
-        if os.path.exists(path):
-            logger.info(f"GET / -> Serving {path}")
-            return render_template(path)
-    return jsonify({'error': 'index.html not found in root, templates/, or Template/'}), 404
+    html_path = find_file('index.html')
+    if html_path:
+        logger.info(f"GET / -> Serving {html_path}")
+        return send_file(html_path)
+    all_files = []
+    for root, dirs, files in os.walk(BASE_DIR):
+        if '.venv' not in root and '.git' not in root:
+            for f in files:
+                all_files.append(os.path.relpath(os.path.join(root, f), BASE_DIR))
+    return jsonify({'error': 'index.html not found anywhere in repo', 'files_on_server': all_files}), 404
 
+@app.route('/game.js')
+@app.route('/static/game.js')
+def serve_game_js():
+    js_path = find_file('game.js')
+    if js_path:
+        return send_file(js_path, mimetype='application/javascript')
+    return jsonify({'error': 'game.js not found anywhere in repo'}), 404
 
 @app.route('/logs')
+@app.route('/api/logs')
 def view_logs():
     logs_text = "\n".join(server_logs) if server_logs else "No logs recorded yet. Open / and play a round first."
     return f"""<!DOCTYPE html>
@@ -91,7 +111,7 @@ def view_logs():
 </head>
 <body>
   <div class="bar">
-    <strong>Pool Rummy Live Logs (/logs)</strong>
+    <strong>Pool Rummy Live Logs</strong>
     <div>
       <button onclick="location.reload()">Refresh</button>
       <button style="background:#4caf50;" onclick="location.href='/'">Back to Game</button>
@@ -149,7 +169,6 @@ def api_draw():
     room_id = data.get('room_id')
     room = rooms.get(room_id)
     if not room:
-        logger.warning(f"Draw failed: Room {room_id} not found")
         return jsonify({'error': 'Room expired. Tap Back and rejoin.'}), 404
 
     user = room['players'][0]
