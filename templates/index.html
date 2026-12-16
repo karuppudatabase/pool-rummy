@@ -192,24 +192,18 @@
     document.getElementById('room-title').innerText = `${poolType} Pool (${maxPlayers}P)`;
     document.getElementById('turn-indicator').innerText = 'Dealing cards...';
 
-    const res = await fetch('/api/join', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pool_type: poolType, max_players: maxPlayers, username })
-    });
-    const data = await res.json();
+    const data = await apiCall('/api/join', { pool_type: poolType, max_players: maxPlayers, username });
+    if (!data) return;
 
     currentRoom = data.room_id;
-    myHand = data.hand;
+    wildRank = data.wild_joker.rank;
     selectedCardId = null;
+    initDefaultGroups(data.hand);
 
-    document.getElementById('opponents-bar').innerHTML = data.players
-      .map(p => `<div class="seat-badge">${p.name}${p.is_bot ? ' 🤖' : ' (You)'} | PTS: ${p.pts}</div>`)
-      .join('');
-
+    renderPlayersBar(data.players);
     renderCardBox('wild-slot', data.wild_joker);
     renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText = 'YOUR TURN: Tap Closed or Open Deck';
+    document.getElementById('turn-indicator').innerText = 'YOUR TURN: Draw from Closed or Open Deck';
     renderHand();
   }
 
@@ -217,65 +211,171 @@
     const box = document.getElementById(elementId);
     if (!card) { box.innerHTML = '-'; return; }
     const isRed = card.suit === '♥' || card.suit === '♦';
-    box.innerHTML = `<div class="card ${isRed ? 'red' : ''}"><span>${card.rank}</span><span>${card.suit}</span></div>`;
+    box.innerHTML = `<div class="card ${isRed ? 'red' : ''}"><span>${card.rank}</span><span>${card.suit === 'JOKER' ? '🃏' : card.suit}</span></div>`;
+  }
+
+  function evaluateGroup(cards) {
+    const nonJokers = cards.filter(c => c.suit !== 'JOKER' && c.rank !== wildRank);
+    const jokersCount = cards.length - nonJokers.length;
+
+    if (cards.length < 3) {
+      const pts = nonJokers.reduce((s, c) => s + PTS_MAP[c.rank], 0);
+      return { label: `Invalid(${pts})`, valid: false, type: 'invalid', pts };
+    }
+
+    if (jokersCount === 0) {
+      const firstSuit = nonJokers.at(0).suit;
+      const sameSuit = nonJokers.every(c => c.suit === firstSuit);
+      if (sameSuit && isConsecutive(nonJokers, 0)) {
+        return { label: 'Pure Sequence', valid: true, type: 'pure', pts: 0 };
+      }
+    }
+
+    if (nonJokers.length > 0) {
+      const firstCard = nonJokers.at(0);
+      const sameSuit = nonJokers.every(c => c.suit === firstCard.suit);
+      if (sameSuit && isConsecutive(nonJokers, jokersCount)) {
+        return { label: 'Sequence', valid: true, type: 'seq', pts: 0 };
+      }
+
+      const sameRank = nonJokers.every(c => c.rank === firstCard.rank);
+      const uniqueSuits = new Set(nonJokers.map(c => c.suit)).size === nonJokers.length;
+      if (cards.length <= 4 && sameRank && uniqueSuits) {
+        return { label: 'Set', valid: true, type: 'set', pts: 0 };
+      }
+    }
+
+    const pts = nonJokers.reduce((s, c) => s + PTS_MAP[c.rank], 0);
+    return { label: `Invalid(${pts})`, valid: false, type: 'invalid', pts };
+  }
+
+  function isConsecutive(nonJokers, jokersAvailable) {
+    const ranksLowAce = nonJokers.map(c => RANK_ORDER[c.rank]).sort((a, b) => a - b);
+    const ranksHighAce = nonJokers.map(c => c.rank === 'A' ? 14 : RANK_ORDER[c.rank]).sort((a, b) => a - b);
+    return checkGaps(ranksLowAce, jokersAvailable) || checkGaps(ranksHighAce, jokersAvailable);
+  }
+
+  function checkGaps(sortedNums, jokersAvailable) {
+    let gaps = 0;
+    for (let i = 1; i < sortedNums.length; i++) {
+      const diff = sortedNums.at(i) - sortedNums.at(i - 1);
+      if (diff === 0) return false;
+      gaps += (diff - 1);
+    }
+    return gaps <= jokersAvailable;
   }
 
   function renderHand() {
     const container = document.getElementById('hand-container');
     container.innerHTML = '';
-    myHand.forEach(card => {
-      const isRed = card.suit === '♥' || card.suit === '♦';
-      const el = document.createElement('div');
-      el.className = `card ${isRed ? 'red' : ''} ${selectedCardId === card.id ? 'selected' : ''}`;
-      el.innerHTML = `<span>${card.rank}</span><span>${card.suit}</span>`;
-      el.onclick = () => {
-        selectedCardId = (selectedCardId === card.id) ? null : card.id;
-        renderHand();
-      };
-      container.appendChild(el);
+
+    cardGroups.forEach((group, gIdx) => {
+      if (group.length === 0) return;
+      const evalRes = evaluateGroup(group);
+
+      const groupDiv = document.createElement('div');
+      groupDiv.className = 'card-group';
+
+      const cardsRow = document.createElement('div');
+      cardsRow.className = 'group-cards';
+
+      group.forEach(card => {
+        const isRed = card.suit === '♥' || card.suit === '♦';
+        const isWild = card.suit === 'JOKER' || card.rank === wildRank;
+        const el = document.createElement('div');
+        el.className = `card ${isRed ? 'red' : ''} ${selectedCardId === card.id ? 'selected' : ''}`;
+        el.innerHTML = `<span>${card.rank}</span><span>${card.suit === 'JOKER' ? '🃏' : card.suit}</span>${isWild ? '<span class="joker-badge">J</span>' : ''}`;
+        el.onclick = () => {
+          selectedCardId = (selectedCardId === card.id) ? null : card.id;
+          renderHand();
+        };
+        cardsRow.appendChild(el);
+      });
+
+      const labelDiv = document.createElement('div');
+      labelDiv.className = `group-label ${evalRes.valid ? 'lbl-valid' : 'lbl-invalid'}`;
+      labelDiv.innerText = evalRes.label;
+      labelDiv.onclick = () => moveSelectedToGroup(gIdx);
+
+      groupDiv.appendChild(cardsRow);
+      groupDiv.appendChild(labelDiv);
+      container.appendChild(groupDiv);
     });
   }
 
-  function sortHand() {
-    const suitOrder = { '♠': 1, '♥': 2, '♣': 3, '♦': 4, 'JOKER': 5 };
-    myHand.sort((a, b) => suitOrder[a.suit] - suitOrder[b.suit] || a.rank.localeCompare(b.rank));
+  function moveSelectedToGroup(targetGroupIdx) {
+    if (!selectedCardId) return;
+    let movedCard = null;
+    cardGroups = cardGroups.map(g => {
+      const idx = g.findIndex(c => c.id === selectedCardId);
+      if (idx !== -1) movedCard = g.splice(idx, 1).at(0);
+      return g;
+    });
+    if (movedCard) {
+      cardGroups.at(targetGroupIdx).push(movedCard);
+      cardGroups = cardGroups.filter(g => g.length > 0);
+      selectedCardId = null;
+      renderHand();
+    }
+  }
+
+  function createNewGroup() {
+    if (!selectedCardId) return alert('Tap a card first, then tap "+ Group" to separate it!');
+    let movedCard = null;
+    cardGroups = cardGroups.map(g => {
+      const idx = g.findIndex(c => c.id === selectedCardId);
+      if (idx !== -1) movedCard = g.splice(idx, 1).at(0);
+      return g;
+    }).filter(g => g.length > 0);
+
+    if (movedCard) {
+      cardGroups.push(new Array(movedCard));
+      selectedCardId = null;
+      renderHand();
+    }
+  }
+
+  function autoGroupHand() {
+    const allCards = cardGroups.flat();
+    const bySuit = {
+      '♠': new Array(),
+      '♥': new Array(),
+      '♣': new Array(),
+      '♦': new Array(),
+      'JOKER': new Array()
+    };
+    allCards.forEach(c => bySuit[c.suit].push(c));
+    Object.values(bySuit).forEach(arr => arr.sort((a, b) => RANK_ORDER[a.rank] - RANK_ORDER[b.rank]));
+    cardGroups = Object.values(bySuit).filter(g => g.length > 0);
+    selectedCardId = null;
     renderHand();
   }
 
   async function drawCard(source) {
-    if (myHand.length !== 13) return alert('Select 1 card and tap Discard first!');
-    const res = await fetch('/api/draw', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room_id: currentRoom, source })
-    });
-    const data = await res.json();
-    if (data.card) {
-      myHand.push(data.card);
-      renderCardBox('open-slot', data.open_top);
-      document.getElementById('turn-indicator').innerText = 'Tap a card in hand → Tap Discard';
-      renderHand();
-    }
+    if (totalCardsInHand() !== 13) return alert('Already drew a card! Select 1 card and tap Discard or Declare.');
+    const data = await apiCall('/api/draw', { room_id: currentRoom, source });
+    if (!data) return;
+
+    cardGroups.at(-1).push(data.card);
+    renderCardBox('open-slot', data.open_top);
+    document.getElementById('turn-indicator').innerText = 'Select 1 card → Tap Discard or Declare';
+    renderHand();
   }
 
   async function discardSelected() {
-    if (myHand.length !== 14) return alert('Draw a card from Closed or Open Deck first!');
+    if (totalCardsInHand() !== 14) return alert('Draw a card from Closed or Open Deck first!');
     if (!selectedCardId) return alert('Tap a card in your hand first!');
 
-    const res = await fetch('/api/discard', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room_id: currentRoom, card_id: selectedCardId })
-    });
-    const data = await res.json();
-    if (data.open_top) {
-      myHand = myHand.filter(c => c.id !== selectedCardId);
-      selectedCardId = null;
-      renderCardBox('open-slot', data.open_top);
-      document.getElementById('turn-indicator').innerText = `${data.last_bot_action} → YOUR TURN`;
-      renderHand();
-    }
+    const data = await apiCall('/api/discard', { room_id: currentRoom, card_id: selectedCardId });
+    if (!data) return;
+
+    cardGroups = cardGroups.map(g => g.filter(c => c.id !== selectedCardId)).filter(g => g.length > 0);
+    selectedCardId = null;
+    renderCardBox('open-slot', data.open_top);
+    document.getElementById('turn-indicator').innerText = `${data.last_bot_action} → YOUR TURN`;
+    renderHand();
   }
+
   async function declareShow() {
     if (totalCardsInHand() !== 14) {
       return alert('Draw a card first (14 cards), select your 14th finish card, and then tap Declare!');
