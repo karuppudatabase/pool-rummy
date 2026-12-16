@@ -1,6 +1,11 @@
 import os
 import random
+import logging
+import traceback
 from flask import Flask, render_template, request, jsonify
+
+logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
@@ -36,8 +41,15 @@ def deal_new_round(room):
     room['open_deck'] = [open_top]
     room['wild_joker'] = wild_joker
 
+@app.errorhandler(Exception)
+def handle_exception(e):
+    err_trace = traceback.format_exc()
+    logger.error(f"Server Error: {err_trace}")
+    return jsonify({'error': str(e), 'trace': err_trace}), 500
+
 @app.route('/')
 def index():
+    logger.info("Serving index.html")
     return render_template('index.html')
 
 @app.route('/api/join', methods=['POST'])
@@ -65,6 +77,7 @@ def api_join():
     }
     deal_new_round(rooms[room_id])
     room = rooms[room_id]
+    logger.info(f"Created room {room_id} ({pool_type} Pool, {max_players}P) for {username}")
 
     return jsonify({
         'room_id': room_id,
@@ -78,13 +91,15 @@ def api_join():
 @app.route('/api/draw', methods=['POST'])
 def api_draw():
     data = request.json or {}
-    room = rooms.get(data.get('room_id'))
+    room_id = data.get('room_id')
+    room = rooms.get(room_id)
     if not room:
-        return jsonify({'error': 'Room not found'}), 404
+        logger.warning(f"Draw failed: Room {room_id} not found")
+        return jsonify({'error': 'Room expired or server restarted. Tap Back and rejoin.'}), 404
 
     user = room['players'][0]
     if len(user['hand']) != 13:
-        return jsonify({'error': 'Already drawn'}), 400
+        return jsonify({'error': f'Invalid hand size ({len(user["hand"])}) for draw'}), 400
 
     source = data.get('source', 'closed')
     if source == 'open' and room['open_deck']:
@@ -98,6 +113,7 @@ def api_draw():
         card = room['deck'].pop()
 
     user['hand'].append(card)
+    logger.info(f"[{room_id}] {user['name']} drew {card['rank']}{card['suit']} from {source}")
     return jsonify({
         'card': card,
         'open_top': room['open_deck'][-1] if room['open_deck'] else None
@@ -106,21 +122,23 @@ def api_draw():
 @app.route('/api/discard', methods=['POST'])
 def api_discard():
     data = request.json or {}
-    room = rooms.get(data.get('room_id'))
+    room_id = data.get('room_id')
+    room = rooms.get(room_id)
     if not room:
-        return jsonify({'error': 'Room not found'}), 404
+        return jsonify({'error': 'Room expired or server restarted. Tap Back and rejoin.'}), 404
 
     user = room['players'][0]
     if len(user['hand']) != 14:
-        return jsonify({'error': 'Draw first'}), 400
+        return jsonify({'error': 'Draw a card first'}), 400
 
     card_id = data.get('card_id')
     discarded = next((c for c in user['hand'] if c['id'] == card_id), None)
     if not discarded:
-        return jsonify({'error': 'Card not found'}), 400
+        return jsonify({'error': 'Selected card not found on server'}), 400
 
     user['hand'].remove(discarded)
     room['open_deck'].append(discarded)
+    logger.info(f"[{room_id}] {user['name']} discarded {discarded['rank']}{discarded['suit']}")
 
     bot_actions = []
     wild_rank = room['wild_joker']['rank']
@@ -149,16 +167,15 @@ def api_discard():
 @app.route('/api/declare', methods=['POST'])
 def api_declare():
     data = request.json or {}
-    room = rooms.get(data.get('room_id'))
+    room_id = data.get('room_id')
+    room = rooms.get(room_id)
     if not room:
-        return jsonify({'error': 'Room not found'}), 404
+        return jsonify({'error': 'Room expired or server restarted. Tap Back and rejoin.'}), 404
 
     is_valid_show = bool(data.get('is_valid', False))
-    user_deadwood = min(int(data.get('deadwood', 80)), 80)
     pool_limit = room['pool_limit']
 
     if is_valid_show:
-        # Valid show: user gets 0 pts; active bots get random realistic penalty points (15-65)
         for bot in room['players'][1:]:
             if not bot.get('eliminated'):
                 bot['pts'] += random.randint(15, 65)
@@ -166,14 +183,13 @@ def api_declare():
                     bot['eliminated'] = True
         message = "VALID SHOW! You scored 0 PTS."
     else:
-        # Invalid declaration penalty: 80 points in Indian Pool Rummy
         penalty = 80
         room['players'][0]['pts'] += penalty
         if room['players'][0]['pts'] >= pool_limit:
             room['players'][0]['eliminated'] = True
         message = f"INVALID SHOW! +{penalty} penalty points added."
 
-    # Deal next round automatically
+    logger.info(f"[{room_id}] Declare result: {message}")
     deal_new_round(room)
 
     return jsonify({
