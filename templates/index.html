@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pool Rummy</title>
+  <script src="https://socket.io"></script>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; margin: 0; padding: 0; }
+    body { background: #141b2d; color: #fff; overflow: hidden; }
+    .screen { display: none; width: 100vw; height: 100vh; padding: 16px; }
+    .active { display: flex; flex-direction: column; }
+
+    /* Top Bar */
+    .topbar { display: flex; justify-content: space-between; align-items: center; background: #1f2a44; padding: 10px 16px; border-radius: 8px; }
+    .btn-green { background: #4caf50; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    .btn-orange { background: #e69d35; color: white; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+    /* Lobby */
+    .modes { display: flex; gap: 20px; justify-content: center; align-items: center; flex: 1; }
+    .mode-card { width: 180px; height: 180px; background: #243356; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #3c5385; }
+    .mode-card:hover { border-color: #4caf50; transform: scale(1.04); }
+
+    /* Table List */
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; background: #1c2742; }
+    th, td { padding: 12px; text-align: center; border-bottom: 1px solid #2e3e66; }
+    th { background: #2b3b63; }
+
+    /* Gameplay Felt Table */
+    .felt { flex: 1; margin: 12px auto; width: 92%; background: radial-gradient(#267d3e, #144d24); border: 10px solid #3b2618; border-radius: 140px; position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 20px; }
+    .center-decks { display: flex; gap: 24px; align-items: center; margin-top: 30px; }
+    .deck-box { width: 72px; height: 100px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; border: 2px dashed rgba(255,255,255,0.4); }
+    .closed-deck { background: #2c3e75; border: 2px solid #fff; }
+    .card { width: 66px; height: 94px; background: #fff; color: #111; border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; padding: 6px; font-weight: bold; font-size: 18px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.4); user-select: none; }
+    .card.red { color: #d32f2f; }
+    .card.selected { transform: translateY(-14px); border: 2px solid #ffeb3b; }
+    .hand-area { display: flex; gap: 6px; align-items: flex-end; margin-bottom: 10px; }
+    .status-bar { background: rgba(0,0,0,0.5); padding: 6px 14px; border-radius: 20px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <!-- SCREEN 1: MAIN LOBBY -->
+  <div id="lobby-screen" class="screen active">
+    <div class="topbar">
+      <div><strong id="player-name">USER_99710</strong> | ₹0.12</div>
+      <div><button class="btn-green">ADD CASH</button></div>
+    </div>
+    <div class="modes">
+      <div class="mode-card" onclick="showScreen('list-screen')"><h2>Pool Rummy</h2><p>101 / 201 Pool</p></div>
+      <div class="mode-card" onclick="showScreen('list-screen')"><h2>Practice</h2><p>Free Table</p></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: POOL RUMMY TABLE LIST -->
+  <div id="list-screen" class="screen">
+    <div class="topbar">
+      <button class="btn-orange" onclick="showScreen('lobby-screen')">← Back</button>
+      <h3>Pool Rummy Tables</h3>
+      <div>₹0.12</div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Game Type</th><th>Max Players</th><th>Entry Fee</th><th>Prize</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>101 Pool</td><td>2 Players</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(101, 2)">PLAY NOW</button></td></tr>
+        <tr><td>201 Pool</td><td>2 Players</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(201, 2)">PLAY NOW</button></td></tr>
+        <tr><td>101 Pool</td><td>6 Players</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(101, 6)">PLAY NOW</button></td></tr>
+        <tr><td>201 Pool</td><td>6 Players</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(201, 6)">PLAY NOW</button></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SCREEN 3: ACTIVE GAMEPLAY TABLE -->
+  <div id="game-screen" class="screen">
+    <div class="topbar">
+      <div id="room-title">Pool Rummy</div>
+      <div id="turn-indicator" class="status-bar">Waiting for players...</div>
+      <div>
+        <button class="btn-orange" onclick="sortHand()">Sort</button>
+        <button class="btn-green" onclick="discardSelected()">Discard</button>
+      </div>
+    </div>
+
+    <div class="felt">
+      <div id="opponents-bar" class="status-bar">Players seated: 1</div>
+
+      <div class="center-decks">
+        <div>
+          <small>Wild Joker</small>
+          <div id="wild-slot" class="deck-box">-</div>
+        </div>
+        <div>
+          <small>Closed Deck</small>
+          <div class="deck-box closed-deck" onclick="drawClosed()">ROZ</div>
+        </div>
+        <div>
+          <small>Open Deck</small>
+          <div id="open-slot" class="deck-box" onclick="drawOpen()">-</div>
+        </div>
+      </div>
+
+      <div id="hand-container" class="hand-area"></div>
+    </div>
+  </div>
+
+<script>
+  const socket = io();
+  const username = "USER_" + Math.floor(10000 + Math.random() * 90000);
+  document.getElementById('player-name').innerText = username;
+
+  let currentRoom = null;
+  let myHand = [];
+  let selectedCardId = null;
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function joinGame(poolType, maxPlayers) {
+    showScreen('game-screen');
+    document.getElementById('room-title').innerText = `${poolType} Pool (${maxPlayers}P)`;
+    socket.emit('join_table', { pool_type: poolType, max_players: maxPlayers, username });
+  }
+
+  socket.on('room_update', (data) => {
+    currentRoom = data.room_id;
+    document.getElementById('opponents-bar').innerText =
+      `Players (${data.players.length}/${data.max_players}): ` +
+      data.players.map(p => `${p.name} [PTS:${p.pts}]`).join(' | ');
+  });
+
+  socket.on('deal_cards', (data) => {
+    myHand = data.hand;
+    renderCardBox('wild-slot', data.wild_joker);
+    renderCardBox('open-slot', data.open_top);
+    document.getElementById('turn-indicator').innerText = `Turn: ${data.active_player}`;
+    renderHand();
+  });
+
+  socket.on('card_drawn', (data) => {
+    myHand.push(data.card);
+    renderHand();
+  });
+
+  socket.on('open_deck_updated', (data) => {
+    renderCardBox('open-slot', data.open_top);
+  });
+
+  socket.on('turn_changed', (data) => {
+    renderCardBox('open-slot', data.open_top);
+    document.getElementById('turn-indicator').innerText = `Turn: ${data.active_player}`;
+  });
+
+  function renderCardBox(elementId, card) {
+    const box = document.getElementById(elementId);
+    if (!card) { box.innerHTML = '-'; return; }
+    const isRed = card.suit === '♥' || card.suit === '♦';
+    box.innerHTML = `<div class="card ${isRed ? 'red' : ''}"><span>${card.rank}</span><span>${card.suit}</span></div>`;
+  }
+
+  function renderHand() {
+    const container = document.getElementById('hand-container');
+    container.innerHTML = '';
+    myHand.forEach(card => {
+      const isRed = card.suit === '♥' || card.suit === '♦';
+      const el = document.createElement('div');
+      el.className = `card ${isRed ? 'red' : ''} ${selectedCardId === card.id ? 'selected' : ''}`;
+      el.innerHTML = `<span>${card.rank}</span><span>${card.suit}</span>`;
+      el.onclick = () => {
+        selectedCardId = (selectedCardId === card.id) ? null : card.id;
+        renderHand();
+      };
+      container.appendChild(el);
+    });
+  }
+
+  function sortHand() {
+    const suitOrder = { '♠': 1, '♥': 2, '♣': 3, '♦': 4, 'JOKER': 5 };
+    myHand.sort((a, b) => suitOrder[a.suit] - suitOrder[b.suit] || a.rank.localeCompare(b.rank));
+    renderHand();
+  }
+
+  function drawClosed() { socket.emit('draw_closed', { room_id: currentRoom }); }
+  function drawOpen() { socket.emit('draw_open', { room_id: currentRoom }); }
+
+  function discardSelected() {
+    if (!selectedCardId) return alert('Select a card to discard first!');
+    socket.emit('discard_card', { room_id: currentRoom, card_id: selectedCardId });
+    myHand = myHand.filter(c => c.id !== selectedCardId);
+    selectedCardId = null;
+    renderHand();
+  }
+</script>
+</body>
+</html>
