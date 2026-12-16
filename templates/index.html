@@ -6,54 +6,6 @@
   <title>Pool Rummy</title>
   <style>
     * { box-sizing: border-box; font-family: Arial, sans-serif; margin: 0; padding: 0; }
-    body { background: #141b2d; color: #fff; overflow: hidden; }
-    .screen { display: none; width: 100vw; height: 100vh; padding: 8px; }
-    .active { display: flex; flex-direction: column; }
-
-    .topbar { display: flex; justify-content: space-between; align-items: center; background: #1f2a44; padding: 6px 10px; border-radius: 8px; gap: 5px; flex-wrap: wrap; }
-    .btn-green { background: #4caf50; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
-    .btn-orange { background: #e69d35; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
-    .btn-blue { background: #2563eb; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
-    .btn-red { background: #d32f2f; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
-    .btn-gray { background: #475569; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
-
-    .modes { display: flex; gap: 16px; justify-content: center; align-items: center; flex: 1; }
-    .mode-card { width: 160px; height: 150px; background: #243356; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #3c5385; text-align: center; }
-    .mode-card:hover { border-color: #4caf50; transform: scale(1.04); }
-
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; background: #1c2742; font-size: 14px; }
-    th, td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #2e3e66; }
-    th { background: #2b3b63; }
-
-    .felt { flex: 1; margin: 6px auto; width: 99%; background: radial-gradient(#267d3e, #144d24); border: 7px solid #3b2618; border-radius: 70px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 8px 6px; }
-    .opponents-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-    .seat-badge { background: rgba(0,0,0,0.65); border: 1px solid #4caf50; padding: 3px 9px; border-radius: 14px; font-size: 11px; }
-    .seat-badge.out { border-color: #d32f2f; opacity: 0.6; text-decoration: line-through; }
-
-    .center-decks { display: flex; gap: 14px; align-items: center; }
-    .deck-box { width: 58px; height: 80px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; border: 2px dashed rgba(255,255,255,0.45); font-size: 12px; text-align: center; }
-    .closed-deck { background: #2c3e75; border: 2px solid #fff; }
-    .finish-slot { background: rgba(255, 215, 0, 0.15); border: 2px dashed #ffeb3b; color: #ffeb3b; }
-
-    .groups-wrapper { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; justify-content: center; width: 100%; }
-    .card-group { display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.28); padding: 4px; border-radius: 8px; border: 1px solid transparent; }
-    .card-group.drop-target { border-color: #38bdf8; background: rgba(56, 189, 248, 0.18); }
-    .group-cards { display: flex; }
-    .group-cards .card { margin-left: -12px; }
-    .group-cards .card:first-child { margin-left: 0; }
-
-    .card { width: 52px; height: 74px; background: #fff; color: #111; border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.5); user-select: none; position: relative; transition: transform 0.12s; }
-    .card.red { color: #d32f2f; }
-    .card.selected { transform: translateY(-14px); border: 2.5px solid #ffeb3b; box-shadow: 0 6px 12px rgba(255,235,59,0.55); z-index: 5; }
-    .joker-badge { position: absolute; bottom: 2px; right: 3px; background: #ffeb3b; color: #000; font-size: 9px; padding: 1px 3px; border-radius: 3px; }
-
-    .group-label { width: 100%; text-align: center; font-size: 11px; font-weight: bold; padding: 3px 6px; border-radius: 4px; margin-top: 3px; cursor: pointer; }
-    .lbl-valid { background: #65a30d; color: #fff; }
-    .lbl-invalid { background: #dc2626; color: #fff; }
-    .status-bar { background: rgba(0,0,0,0.65); padding: 4px 10px; border-radius: 14px; font-size: 12px; }
-  </style>
-    <style>
-    * { box-sizing: border-box; font-family: Arial, sans-serif; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100dvh; background: #141b2d; color: #fff; overflow: hidden; }
     .screen { display: none; width: 100%; height: 100dvh; padding: 4px 6px; }
     .active { display: flex; flex-direction: column; justify-content: space-between; }
@@ -70,12 +22,12 @@
 
     .modes { display: flex; gap: 16px; justify-content: center; align-items: center; flex: 1; }
     .mode-card { width: 150px; height: 130px; background: #243356; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #3c5385; text-align: center; }
+    .mode-card:hover { border-color: #4caf50; transform: scale(1.04); }
 
     table { width: 100%; border-collapse: collapse; margin-top: 8px; background: #1c2742; font-size: 13px; }
     th, td { padding: 8px 6px; text-align: center; border-bottom: 1px solid #2e3e66; }
     th { background: #2b3b63; }
 
-    /* Compact felt so cards & labels never clip on landscape phones */
     .felt {
       flex: 1; min-height: 0; margin: 4px auto; width: 99%;
       background: radial-gradient(#267d3e, #144d24);
@@ -114,15 +66,15 @@
     .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 9999; justify-content: center; align-items: center; }
     .modal-card { background: #1e293b; border: 2px solid #facc15; border-radius: 14px; padding: 18px; width: 90%; max-width: 360px; text-align: center; }
   </style>
-
 </head>
 <body>
 
   <!-- SCREEN 1: MAIN LOBBY -->
   <div id="lobby-screen" class="screen active">
     <div class="topbar">
-      <div><strong id="player-name">USER_99710</strong> | <span style="color:#4caf50;">Ready ●</span></div>
+      <div><strong id="player-name">USER_99710</strong> | Wallet: <strong id="wallet-bal">₹10.00</strong></div>
       <div>
+        <button class="btn-gray" onclick="window.open('/routes', '_blank')">Routes</button>
         <button class="btn-gray" onclick="window.open('/logs', '_blank')">Logs</button>
         <button class="btn-green">ADD CASH</button>
       </div>
@@ -145,10 +97,10 @@
         <tr><th>Type</th><th>Players</th><th>Entry</th><th>Prize</th><th>Action</th></tr>
       </thead>
       <tbody>
-        <tr><td>101 Pool</td><td>2P (1 Bot)</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(101, 2)">PLAY NOW</button></td></tr>
-        <tr><td>201 Pool</td><td>2P (1 Bot)</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(201, 2)">PLAY NOW</button></td></tr>
-        <tr><td>101 Pool</td><td>6P (5 Bots)</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(101, 6)">PLAY NOW</button></td></tr>
-        <tr><td>201 Pool</td><td>6P (5 Bots)</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(201, 6)">PLAY NOW</button></td></tr>
+        <tr><td>101 Pool</td><td>2P (1 Bot)</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(101, 2, 0.85)">PLAY NOW</button></td></tr>
+        <tr><td>201 Pool</td><td>2P (1 Bot)</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(201, 2, 0.85)">PLAY NOW</button></td></tr>
+        <tr><td>101 Pool</td><td>6P (5 Bots)</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(101, 6, 2.55)">PLAY NOW</button></td></tr>
+        <tr><td>201 Pool</td><td>6P (5 Bots)</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(201, 6, 2.55)">PLAY NOW</button></td></tr>
       </tbody>
     </table>
   </div>
@@ -156,13 +108,17 @@
   <!-- SCREEN 3: ACTIVE GAMEPLAY TABLE -->
   <div id="game-screen" class="screen">
     <div class="topbar">
-      <div id="room-title" style="font-size:12px;font-weight:bold;">Pool Rummy</div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span id="room-title" style="font-size:12px;font-weight:bold;">Pool Rummy</span>
+        <span id="turn-timer" class="timer-pill">58s</span>
+      </div>
       <div id="turn-indicator" class="status-bar">Starting...</div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;">
         <button class="btn-blue" id="group-selected-btn" onclick="groupSelectedCards()">Group Selected (0)</button>
         <button class="btn-orange" onclick="autoGroupHand()">Auto Group</button>
         <button class="btn-green" onclick="discardSelected()">Discard</button>
         <button class="btn-red" onclick="declareShow()">Declare</button>
+        <button class="btn-gray" id="drop-btn" onclick="dropRound()">Drop (20)</button>
         <button class="btn-gray" onclick="window.open('/logs', '_blank')">Logs</button>
       </div>
     </div>
@@ -193,7 +149,17 @@
     </div>
   </div>
 
+  <!-- MATCH WINNER & PRIZE SUMMARY MODAL -->
+  <div id="winner-modal" class="modal-overlay">
+    <div class="modal-card">
+      <h2 style="color:#facc15;margin-bottom:8px;">🏆 MATCH FINISHED</h2>
+      <p id="winner-text" style="font-size:16px;margin-bottom:8px;"></p>
+      <p id="prize-text" style="color:#4caf50;font-weight:bold;font-size:18px;margin-bottom:14px;"></p>
+      <div id="final-standings" style="text-align:left;background:#0f172a;padding:10px;border-radius:8px;font-size:13px;margin-bottom:16px;"></div>
+      <button class="btn-green" style="width:100%;padding:10px;" onclick="closeWinnerModal()">Back to Tables</button>
+    </div>
+  </div>
+
   <script src="/game.js"></script>
-  
 </body>
 </html>
