@@ -188,7 +188,6 @@
   }
 
   async function joinGame(poolType, maxPlayers) {
-
     showScreen('game-screen');
     document.getElementById('room-title').innerText = `${poolType} Pool (${maxPlayers}P)`;
     document.getElementById('turn-indicator').innerText = 'Dealing cards...';
@@ -201,14 +200,16 @@
     const data = await res.json();
 
     currentRoom = data.room_id;
-    wildRank = data.wild_joker.rank;
+    myHand = data.hand;
     selectedCardId = null;
-    initDefaultGroups(data.hand);
 
-    renderPlayersBar(data.players);
+    document.getElementById('opponents-bar').innerHTML = data.players
+      .map(p => `<div class="seat-badge">${p.name}${p.is_bot ? ' 🤖' : ' (You)'} | PTS: ${p.pts}</div>`)
+      .join('');
+
     renderCardBox('wild-slot', data.wild_joker);
     renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText = 'YOUR TURN: Draw from Closed or Open Deck';
+    document.getElementById('turn-indicator').innerText = 'YOUR TURN: Tap Closed or Open Deck';
     renderHand();
   }
 
@@ -216,3 +217,97 @@
     const box = document.getElementById(elementId);
     if (!card) { box.innerHTML = '-'; return; }
     const isRed = card.suit === '♥' || card.suit === '♦';
+    box.innerHTML = `<div class="card ${isRed ? 'red' : ''}"><span>${card.rank}</span><span>${card.suit}</span></div>`;
+  }
+
+  function renderHand() {
+    const container = document.getElementById('hand-container');
+    container.innerHTML = '';
+    myHand.forEach(card => {
+      const isRed = card.suit === '♥' || card.suit === '♦';
+      const el = document.createElement('div');
+      el.className = `card ${isRed ? 'red' : ''} ${selectedCardId === card.id ? 'selected' : ''}`;
+      el.innerHTML = `<span>${card.rank}</span><span>${card.suit}</span>`;
+      el.onclick = () => {
+        selectedCardId = (selectedCardId === card.id) ? null : card.id;
+        renderHand();
+      };
+      container.appendChild(el);
+    });
+  }
+
+  function sortHand() {
+    const suitOrder = { '♠': 1, '♥': 2, '♣': 3, '♦': 4, 'JOKER': 5 };
+    myHand.sort((a, b) => suitOrder[a.suit] - suitOrder[b.suit] || a.rank.localeCompare(b.rank));
+    renderHand();
+  }
+
+  async function drawCard(source) {
+    if (myHand.length !== 13) return alert('Select 1 card and tap Discard first!');
+    const res = await fetch('/api/draw', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room_id: currentRoom, source })
+    });
+    const data = await res.json();
+    if (data.card) {
+      myHand.push(data.card);
+      renderCardBox('open-slot', data.open_top);
+      document.getElementById('turn-indicator').innerText = 'Tap a card in hand → Tap Discard';
+      renderHand();
+    }
+  }
+
+  async function discardSelected() {
+    if (myHand.length !== 14) return alert('Draw a card from Closed or Open Deck first!');
+    if (!selectedCardId) return alert('Tap a card in your hand first!');
+
+    const res = await fetch('/api/discard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room_id: currentRoom, card_id: selectedCardId })
+    });
+    const data = await res.json();
+    if (data.open_top) {
+      myHand = myHand.filter(c => c.id !== selectedCardId);
+      selectedCardId = null;
+      renderCardBox('open-slot', data.open_top);
+      document.getElementById('turn-indicator').innerText = `${data.last_bot_action} → YOUR TURN`;
+      renderHand();
+    }
+  }
+  async function declareShow() {
+    if (totalCardsInHand() !== 14) {
+      return alert('Draw a card first (14 cards), select your 14th finish card, and then tap Declare!');
+    }
+    if (!selectedCardId) {
+      return alert('Tap the 14th card you want to drop into the Finish Slot before tapping Declare!');
+    }
+
+    const remainingGroups = cardGroups
+      .map(g => g.filter(c => c.id !== selectedCardId))
+      .filter(g => g.length > 0);
+
+    const evaluations = remainingGroups.map(g => evaluateGroup(g));
+    const hasPureSeq = evaluations.some(e => e.type === 'pure');
+    const seqCount = evaluations.filter(e => e.type === 'pure' || e.type === 'seq').length;
+    const allValid = evaluations.every(e => e.valid);
+    const isValidShow = hasPureSeq && seqCount >= 2 && allValid;
+    const deadwood = evaluations.reduce((sum, e) => sum + e.pts, 0);
+
+    const data = await apiCall('/api/declare', { room_id: currentRoom, is_valid: isValidShow, deadwood });
+    if (!data) return;
+
+    alert(data.message);
+    selectedCardId = null;
+    wildRank = data.wild_joker.rank;
+    initDefaultGroups(data.hand);
+    renderPlayersBar(data.players);
+    renderCardBox('wild-slot', data.wild_joker);
+    renderCardBox('open-slot', data.open_top);
+    document.getElementById('turn-indicator').innerText = 'New Round Started! YOUR TURN';
+    renderHand();
+  }
+</script>
+</body>
+</html>
