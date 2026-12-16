@@ -1,0 +1,54 @@
+<div id="game-screen" class="screen">
+  <div class="topbar">
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button class="btn-orange" onclick="showScreen('lobby-screen')">←</button>
+      <span id="room-title" style="font-size:12px;font-weight:bold;">Pool Rummy</span>
+      <span id="turn-timer" class="timer-pill">58s</span>
+    </div>
+    <div id="turn-indicator" class="status-bar">Starting...</div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;">
+      <button class="btn-blue" id="group-selected-btn" onclick="groupSelectedCards()">Group Selected (0)</button>
+      <button class="btn-blue" id="move-next-btn" onclick="moveSelectedToNextSet()">Move Next →</button>
+      <button class="btn-orange" onclick="autoGroupHand()">Auto Group</button>
+      <button class="btn-green" onclick="discardSelected()">Discard</button>
+      <button class="btn-red" onclick="declareShow()">Declare</button>
+      <button class="btn-gray" id="drop-btn" onclick="dropRound()">Drop (20)</button>
+      <button class="btn-gray" onclick="window.open('/logs', '_blank')">Logs</button>
+    </div>
+  </div>
+
+  <div class="felt">
+    <div id="opponents-bar" class="opponents-row"></div>
+
+    <div class="center-decks">
+      <div style="text-align:center;">
+        <small style="font-size:11px;">Wild Joker</small>
+        <div id="wild-slot" class="deck-box">-</div>
+      </div>
+      <div style="text-align:center;">
+        <small style="font-size:11px;">Closed Deck</small>
+        <div class="deck-box closed-deck" onclick="drawCard('closed')">ROZ</div>
+      </div>
+      <div style="text-align:center;">
+        <small style="font-size:11px;">Finish Slot</small>
+        <div class="deck-box finish-slot" onclick="declareShow()">FINISH<br>DECLARE</div>
+      </div>
+      <div style="text-align:center;">
+        <small style="font-size:11px;">Open Deck</small>
+        <div id="open-slot" class="deck-box" onclick="drawCard('open')">-</div>
+      </div>
+    </div>
+
+    <div id="hand-container" class="groups-wrapper"></div>
+  </div>
+</div>
+
+<div id="winner-modal" class="modal-overlay">
+  <div class="modal-card">
+    <h2 style="color:#facc15;margin-bottom:8px;">🏆 MATCH FINISHED</h2>
+    <p id="winner-text" style="font-size:16px;margin-bottom:8px;"></p>
+    <p id="prize-text" style="color:#4caf50;font-weight:bold;font-size:18px;margin-bottom:14px;"></p>
+    <div id="final-standings" style="text-align:left;background:#0f172a;padding:10px;border-radius:8px;font-size:13px;margin-bottom:16px;"></div>
+    <button class="btn-green" style="width:100%;padding:10px;" onclick="closeWinnerModal()">Back to Lobby</button>
+  </div>
+</div>
