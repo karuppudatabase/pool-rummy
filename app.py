@@ -1,5 +1,6 @@
 import os
 import random
+import eventlet
 from flask import Flask, render_template, request
 from flask_socketio import SocketIO, emit, join_room
 
@@ -9,8 +10,7 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode="eventlet")
 
 SUITS = ['♠', '♥', '♦', '♣']
 RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
-RANK_VALUES = {'A': 10, 'K': 10, 'Q': 10, 'J': 10, '10': 10,
-               '9': 9, '8': 8, '7': 7, '6': 6, '5': 5, '4': 4, '3': 3, '2': 2}
+BOT_NAMES = ['Aynal Hoque', 'Tanya Ashish', 'BusSsineS MEn', 'Vikram_99', 'Priya_R']
 
 rooms = {}
 
@@ -30,40 +30,63 @@ def index():
 
 @socketio.on('join_table')
 def handle_join(data):
-    room_id = f"{data['pool_type']}_{data['max_players']}"
+    room_id = f"{data['pool_type']}_{data['max_players']}_{request.sid[:5]}"
     username = data.get('username', f"USER_{random.randint(10000,99999)}")
     join_room(room_id)
 
-    if room_id not in rooms:
-        rooms[room_id] = {
-            'pool_limit': int(data['pool_type']),
-            'max_players': int(data['max_players']),
-            'players': [],
-            'deck': [],
-            'open_deck': [],
-            'wild_joker': None,
-            'turn_index': 0,
-            'started': False
-        }
-
-    room = rooms[room_id]
-    if len(room['players']) < room['max_players'] and not room['started']:
-        room['players'].append({
+    rooms[room_id] = {
+        'pool_limit': int(data['pool_type']),
+        'max_players': int(data['max_players']),
+        'players': [{
             'sid': request.sid,
             'name': username,
             'hand': [],
             'pts': 0,
-            'eliminated': False
-        })
+            'is_bot': False
+        }],
+        'deck': [],
+        'open_deck': [],
+        'wild_joker': None,
+        'turn_index': 0,
+        'started': False
+    }
 
     emit('room_update', {
+        'room_id': room_id,
+        'players': [{'name': p['name'], 'pts': p['pts']} for p in rooms[room_id]['players']],
+        'max_players': rooms[room_id]['max_players']
+    }, room=room_id)
+
+    # Auto-fill remaining seats with AI bots after 3 seconds
+    socketio.start_background_task(fill_bots_and_start, room_id)
+
+def fill_bots_and_start(room_id):
+    eventlet.sleep(3)
+    room = rooms.get(room_id)
+    if not room or room['started']:
+        return
+
+    used_names = {p['name'] for p in room['players']}
+    available_names = [n for n in BOT_NAMES if n not in used_names]
+    random.shuffle(available_names)
+
+    while len(room['players']) < room['max_players']:
+        bot_name = available_names.pop() if available_names else f"BOT_{random.randint(100,999)}"
+        room['players'].append({
+            'sid': f"bot_{random.randint(10000,99999)}",
+            'name': bot_name,
+            'hand': [],
+            'pts': 0,
+            'is_bot': True
+        })
+
+    socketio.emit('room_update', {
         'room_id': room_id,
         'players': [{'name': p['name'], 'pts': p['pts']} for p in room['players']],
         'max_players': room['max_players']
     }, room=room_id)
 
-    if len(room['players']) == room['max_players'] and not room['started']:
-        start_deal(room_id)
+    start_deal(room_id)
 
 def start_deal(room_id):
     room = rooms[room_id]
@@ -75,14 +98,57 @@ def start_deal(room_id):
     room['turn_index'] = 0
 
     for p in room['players']:
-        if not p['eliminated']:
-            p['hand'] = [room['deck'].pop() for _ in range(13)]
+        p['hand'] = [room['deck'].pop() for _ in range(13)]
+        if not p['is_bot']:
             socketio.emit('deal_cards', {
                 'hand': p['hand'],
                 'wild_joker': room['wild_joker'],
                 'open_top': room['open_deck'][-1],
                 'active_player': room['players'][room['turn_index']]['name']
             }, room=p['sid'])
+
+    if room['players'][room['turn_index']]['is_bot']:
+        socketio.start_background_task(bot_take_turn, room_id)
+
+def bot_take_turn(room_id):
+    eventlet.sleep(2)
+    room = rooms.get(room_id)
+    if not room:
+        return
+    bot = room['players'][room['turn_index']]
+    if not bot['is_bot']:
+        return
+
+    # Refill closed deck if empty
+    if not room['deck'] and len(room['open_deck']) > 1:
+        top = room['open_deck'].pop()
+        room['deck'] = room['open_deck']
+        random.shuffle(room['deck'])
+        room['open_deck'] = [top]
+
+    # Bot draws from closed deck
+    if room['deck']:
+        bot['hand'].append(room['deck'].pop())
+
+    eventlet.sleep(1.5)
+
+    # Bot discards a non-joker card
+    wild_rank = room['wild_joker']['rank']
+    non_jokers = [c for c in bot['hand'] if c['rank'] != wild_rank and c['suit'] != 'JOKER']
+    discard = random.choice(non_jokers if non_jokers else bot['hand'])
+    bot['hand'].remove(discard)
+    room['open_deck'].append(discard)
+
+    room['turn_index'] = (room['turn_index'] + 1) % len(room['players'])
+    next_player = room['players'][room['turn_index']]
+
+    socketio.emit('turn_changed', {
+        'open_top': discard,
+        'active_player': next_player['name']
+    }, room=room_id)
+
+    if next_player['is_bot']:
+        socketio.start_background_task(bot_take_turn, room_id)
 
 @socketio.on('draw_closed')
 def handle_draw_closed(data):
@@ -127,11 +193,15 @@ def handle_discard(data):
     player['hand'].remove(discarded)
     room['open_deck'].append(discarded)
     room['turn_index'] = (room['turn_index'] + 1) % len(room['players'])
+    next_player = room['players'][room['turn_index']]
 
     emit('turn_changed', {
         'open_top': discarded,
-        'active_player': room['players'][room['turn_index']]['name']
+        'active_player': next_player['name']
     }, room=room_id)
+
+    if next_player['is_bot']:
+        socketio.start_background_task(bot_take_turn, room_id)
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
