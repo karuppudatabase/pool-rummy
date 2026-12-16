@@ -2,10 +2,23 @@ import os
 import random
 import logging
 import traceback
+from collections import deque
+from datetime import datetime
 from flask import Flask, render_template, request, jsonify
+
+# Keep the last 200 log entries in memory for /logs
+server_logs = deque(maxlen=200)
+
+class MemoryLogHandler(logging.Handler):
+    def emit(self, record):
+        msg = self.format(record)
+        server_logs.append(msg)
 
 logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
 logger = logging.getLogger(__name__)
+mem_handler = MemoryLogHandler()
+mem_handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s'))
+logger.addHandler(mem_handler)
 
 app = Flask(__name__)
 
@@ -49,8 +62,42 @@ def handle_exception(e):
 
 @app.route('/')
 def index():
-    logger.info("Serving index.html")
+    logger.info("GET / -> Serving index.html")
     return render_template('index.html')
+
+@app.route('/logs')
+def view_logs():
+    logs_text = "\n".join(server_logs) if server_logs else "No logs recorded yet. Open / and play a round first."
+    return f"""<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pool Rummy Server Logs</title>
+  <style>
+    body {{ background: #0b0f19; color: #38bdf8; font-family: monospace; padding: 14px; margin: 0; }}
+    .bar {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }}
+    button {{ background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }}
+    pre {{ background: #111827; padding: 12px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; font-size: 12px; border: 1px solid #1f2937; }}
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <strong>Pool Rummy Live Logs (/logs)</strong>
+    <div>
+      <button onclick="location.reload()">Refresh</button>
+      <button style="background:#4caf50;" onclick="location.href='/'">Back to Game</button>
+    </div>
+  </div>
+  <pre>{logs_text}</pre>
+</body>
+</html>"""
+
+@app.route('/api/client-log', methods=['POST'])
+def api_client_log():
+    data = request.json or {}
+    msg = data.get('msg', '')
+    logger.warning(f"[CLIENT] {msg}")
+    return jsonify({'ok': True})
 
 @app.route('/api/join', methods=['POST'])
 def api_join():
@@ -95,11 +142,11 @@ def api_draw():
     room = rooms.get(room_id)
     if not room:
         logger.warning(f"Draw failed: Room {room_id} not found")
-        return jsonify({'error': 'Room expired or server restarted. Tap Back and rejoin.'}), 404
+        return jsonify({'error': 'Room expired. Tap Back and rejoin.'}), 404
 
     user = room['players'][0]
     if len(user['hand']) != 13:
-        return jsonify({'error': f'Invalid hand size ({len(user["hand"])}) for draw'}), 400
+        return jsonify({'error': f'Invalid hand size ({len(user["hand"])})'}), 400
 
     source = data.get('source', 'closed')
     if source == 'open' and room['open_deck']:
@@ -125,7 +172,7 @@ def api_discard():
     room_id = data.get('room_id')
     room = rooms.get(room_id)
     if not room:
-        return jsonify({'error': 'Room expired or server restarted. Tap Back and rejoin.'}), 404
+        return jsonify({'error': 'Room expired. Tap Back and rejoin.'}), 404
 
     user = room['players'][0]
     if len(user['hand']) != 14:
@@ -134,7 +181,7 @@ def api_discard():
     card_id = data.get('card_id')
     discarded = next((c for c in user['hand'] if c['id'] == card_id), None)
     if not discarded:
-        return jsonify({'error': 'Selected card not found on server'}), 400
+        return jsonify({'error': 'Card not found'}), 400
 
     user['hand'].remove(discarded)
     room['open_deck'].append(discarded)
@@ -170,7 +217,7 @@ def api_declare():
     room_id = data.get('room_id')
     room = rooms.get(room_id)
     if not room:
-        return jsonify({'error': 'Room expired or server restarted. Tap Back and rejoin.'}), 404
+        return jsonify({'error': 'Room expired. Tap Back and rejoin.'}), 404
 
     is_valid_show = bool(data.get('is_valid', False))
     pool_limit = room['pool_limit']
@@ -189,7 +236,7 @@ def api_declare():
             room['players'][0]['eliminated'] = True
         message = f"INVALID SHOW! +{penalty} penalty points added."
 
-    logger.info(f"[{room_id}] Declare result: {message}")
+    logger.info(f"[{room_id}] Declare: {message}")
     deal_new_round(room)
 
     return jsonify({
