@@ -3,16 +3,13 @@ import random
 import logging
 import traceback
 from collections import deque
-from datetime import datetime
 from flask import Flask, render_template, request, jsonify
 
-# Keep the last 200 log entries in memory for /logs
 server_logs = deque(maxlen=200)
 
 class MemoryLogHandler(logging.Handler):
     def emit(self, record):
-        msg = self.format(record)
-        server_logs.append(msg)
+        server_logs.append(self.format(record))
 
 logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
 logger = logging.getLogger(__name__)
@@ -53,6 +50,11 @@ def deal_new_round(room):
     room['deck'] = deck
     room['open_deck'] = [open_top]
     room['wild_joker'] = wild_joker
+
+@app.errorhandler(404)
+def handle_404(e):
+    logger.warning(f"404 Not Found: {request.path}")
+    return jsonify({'error': f'Route {request.path} not found. Check available routes: /, /logs, /api/join'}), 404
 
 @app.errorhandler(Exception)
 def handle_exception(e):
@@ -95,8 +97,7 @@ def view_logs():
 @app.route('/api/client-log', methods=['POST'])
 def api_client_log():
     data = request.json or {}
-    msg = data.get('msg', '')
-    logger.warning(f"[CLIENT] {msg}")
+    logger.warning(f"[CLIENT] {data.get('msg', '')}")
     return jsonify({'ok': True})
 
 @app.route('/api/join', methods=['POST'])
