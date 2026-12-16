@@ -49,19 +49,7 @@ function renderPlayersBar(players) {
     .join('');
 }
 
-async function apiCall(endpoint, payload) {
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) {
-    alert(data.error || 'Server error');
-    return null;
-  }
-  return data;
-}
+
 
 async function joinGame(poolType, maxPlayers) {
   showScreen('game-screen');
@@ -293,35 +281,63 @@ async function discardSelected() {
   document.getElementById('turn-indicator').innerText = `${data.last_bot_action} → YOUR TURN`;
   renderHand();
 }
+async function apiCall(endpoint, payload) {
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const rawText = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(rawText);
+    } catch (parseErr) {
+      alert('Server returned non-JSON (' + res.status + '). Tap Back and start a new table.');
+      return null;
+    }
+    if (!res.ok || data.error) {
+      alert(data.error || 'Server error (' + res.status + ')');
+      return null;
+    }
+    return data;
+  } catch (networkErr) {
+    alert('Network error: ' + networkErr.message);
+    return null;
+  }
+}
 
 async function declareShow() {
-    if (totalCardsInHand() !== 14) {
-      return alert('Draw a card first (14 cards), select your 14th finish card, and then tap Declare!');
-    }
-    if (!selectedCardId) {
-      return alert('Tap the 14th card you want to drop into the Finish Slot before tapping Declare!');
-    }
+  if (totalCardsInHand() !== 14) {
+    return alert('Draw a card first (14 cards), select your 14th finish card, and then tap Declare!');
+  }
+  if (selectedCardIds.size !== 1) {
+    return alert('Select the 1 single 14th card you want to drop into the Finish Slot before tapping Declare!');
+  }
 
-    const remainingGroups = cardGroups
-      .map(g => g.filter(c => c.id !== selectedCardId))
-      .filter(g => g.length > 0);
+  const finishCardId = Array.from(selectedCardIds).at(0);
+  const remainingGroups = cardGroups
+    .map(g => g.filter(c => c.id !== finishCardId))
+    .filter(g => g.length > 0);
 
-    const evaluations = remainingGroups.map(g => evaluateGroup(g));
-    const hasPureSeq = evaluations.some(e => e.type === 'pure');
-    const seqCount = evaluations.filter(e => e.type === 'pure' || e.type === 'seq').length;
-    const allValid = evaluations.every(e => e.valid);
-    const isValidShow = hasPureSeq && seqCount >= 2 && allValid;
-    const deadwood = evaluations.reduce((sum, e) => sum + e.pts, 0);
-  const data = await apiCall('/api/declare', { room_id: currentRoom, is_valid: isValidShow, deadwood });
-    if (!data) return;
+  const evaluations = remainingGroups.map(g => evaluateGroup(g));
+  const hasPureSeq = evaluations.some(e => e.type === 'pure');
+  const seqCount = evaluations.filter(e => e.type === 'pure' || e.type === 'seq').length;
+  const allValid = evaluations.every(e => e.valid);
+  const isValidShow = hasPureSeq && seqCount >= 2 && allValid;
+  const deadwood = evaluations.reduce((sum, e) => sum + e.pts, 0);
 
-    alert(data.message);
-    selectedCardId = null;
-    wildRank = data.wild_joker.rank;
-    initDefaultGroups(data.hand);
-    renderPlayersBar(data.players);
-    renderCardBox('wild-slot', data.wild_joker);
-    renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText = 'New Round Started! YOUR TURN';
-    renderHand();
+  if (!isValidShow) {
+    let reason = 'You have a Wrong Show!\n\n';
+    if (!hasPureSeq) reason += '• Missing at least 1 Pure Sequence (no Jokers).\n';
+    else if (seqCount < 2) reason += '• Need at least 2 Sequences total.\n';
+    if (!allValid) reason += '• Invalid cards remaining (' + deadwood + ' deadwood PTS).\n';
+    reason += '\nDeclaring now will add +80 penalty PTS. Continue?';
+    if (!confirm(reason)) return;
+  }
+
+  const data = await apiCall('/api/declare', { room_id: currentRoom, is_valid: isValidShow, deadwood: deadwood });
+  if (!data) return;
+  handleRoundEnd(data);
 }
+
