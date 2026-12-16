@@ -36,13 +36,16 @@ def routes_page():
     return jsonify({'error': 'routes.html not found'}), 404
 
 
-@page_bp.route('/game.js')
-@page_bp.route('/static/game.js')
-def serve_game_js():
-    js_path = find_file('game.js')
+@page_bp.route('/<filename>.js')
+@page_bp.route('/static/<filename>.js')
+def serve_js_files(filename):
+    if not filename.replace('_', '').isalnum():
+        return jsonify({'error': 'Invalid filename'}), 400
+    js_path = find_file(f'{filename}.js')
     if js_path:
         return send_file(js_path, mimetype='application/javascript')
-    return jsonify({'error': 'game.js not found'}), 404
+    return jsonify({'error': f'{filename}.js not found'}), 404
+    
 
 
 @page_bp.route('/logs')
