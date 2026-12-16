@@ -8,34 +8,30 @@
   <style>
     * { box-sizing: border-box; font-family: Arial, sans-serif; margin: 0; padding: 0; }
     body { background: #141b2d; color: #fff; overflow: hidden; }
-    .screen { display: none; width: 100vw; height: 100vh; padding: 16px; }
+    .screen { display: none; width: 100vw; height: 100vh; padding: 12px; }
     .active { display: flex; flex-direction: column; }
 
-    /* Top Bar */
-    .topbar { display: flex; justify-content: space-between; align-items: center; background: #1f2a44; padding: 10px 16px; border-radius: 8px; }
-    .btn-green { background: #4caf50; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; }
-    .btn-orange { background: #e69d35; color: white; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; background: #1f2a44; padding: 8px 14px; border-radius: 8px; gap: 8px; flex-wrap: wrap; }
+    .btn-green { background: #4caf50; color: white; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    .btn-orange { background: #e69d35; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; }
 
-    /* Lobby */
-    .modes { display: flex; gap: 20px; justify-content: center; align-items: center; flex: 1; }
-    .mode-card { width: 180px; height: 180px; background: #243356; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #3c5385; }
+    .modes { display: flex; gap: 16px; justify-content: center; align-items: center; flex: 1; }
+    .mode-card { width: 160px; height: 160px; background: #243356; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #3c5385; text-align: center; }
     .mode-card:hover { border-color: #4caf50; transform: scale(1.04); }
 
-    /* Table List */
-    table { width: 100%; border-collapse: collapse; margin-top: 16px; background: #1c2742; }
-    th, td { padding: 12px; text-align: center; border-bottom: 1px solid #2e3e66; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; background: #1c2742; font-size: 14px; }
+    th, td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #2e3e66; }
     th { background: #2b3b63; }
 
-    /* Gameplay Felt Table */
-    .felt { flex: 1; margin: 12px auto; width: 92%; background: radial-gradient(#267d3e, #144d24); border: 10px solid #3b2618; border-radius: 140px; position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 20px; }
-    .center-decks { display: flex; gap: 24px; align-items: center; margin-top: 30px; }
-    .deck-box { width: 72px; height: 100px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; border: 2px dashed rgba(255,255,255,0.4); }
+    .felt { flex: 1; margin: 8px auto; width: 98%; background: radial-gradient(#267d3e, #144d24); border: 8px solid #3b2618; border-radius: 90px; position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 14px 8px; }
+    .center-decks { display: flex; gap: 16px; align-items: center; }
+    .deck-box { width: 64px; height: 88px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; border: 2px dashed rgba(255,255,255,0.4); font-size: 13px; }
     .closed-deck { background: #2c3e75; border: 2px solid #fff; }
-    .card { width: 66px; height: 94px; background: #fff; color: #111; border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; padding: 6px; font-weight: bold; font-size: 18px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.4); user-select: none; }
+    .card { width: 58px; height: 82px; background: #fff; color: #111; border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; padding: 5px; font-weight: bold; font-size: 16px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.4); user-select: none; }
     .card.red { color: #d32f2f; }
-    .card.selected { transform: translateY(-14px); border: 2px solid #ffeb3b; }
-    .hand-area { display: flex; gap: 6px; align-items: flex-end; margin-bottom: 10px; }
-    .status-bar { background: rgba(0,0,0,0.5); padding: 6px 14px; border-radius: 20px; font-size: 14px; }
+    .card.selected { transform: translateY(-12px); border: 2px solid #ffeb3b; }
+    .hand-area { display: flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; justify-content: center; }
+    .status-bar { background: rgba(0,0,0,0.6); padding: 5px 12px; border-radius: 16px; font-size: 12px; text-align: center; }
   </style>
 </head>
 <body>
@@ -43,12 +39,12 @@
   <!-- SCREEN 1: MAIN LOBBY -->
   <div id="lobby-screen" class="screen active">
     <div class="topbar">
-      <div><strong id="player-name">USER_99710</strong> | ₹0.12</div>
+      <div><strong id="player-name">USER_99710</strong> | <span id="conn-status" style="color:#ffeb3b;">Connecting...</span></div>
       <div><button class="btn-green">ADD CASH</button></div>
     </div>
     <div class="modes">
       <div class="mode-card" onclick="showScreen('list-screen')"><h2>Pool Rummy</h2><p>101 / 201 Pool</p></div>
-      <div class="mode-card" onclick="showScreen('list-screen')"><h2>Practice</h2><p>Free Table</p></div>
+      <div class="mode-card" onclick="showScreen('list-screen')"><h2>Practice</h2><p>Bot Table</p></div>
     </div>
   </div>
 
@@ -61,13 +57,13 @@
     </div>
     <table>
       <thead>
-        <tr><th>Game Type</th><th>Max Players</th><th>Entry Fee</th><th>Prize</th><th>Action</th></tr>
+        <tr><th>Type</th><th>Players</th><th>Entry</th><th>Prize</th><th>Action</th></tr>
       </thead>
       <tbody>
-        <tr><td>101 Pool</td><td>2 Players</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(101, 2)">PLAY NOW</button></td></tr>
-        <tr><td>201 Pool</td><td>2 Players</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(201, 2)">PLAY NOW</button></td></tr>
-        <tr><td>101 Pool</td><td>6 Players</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(101, 6)">PLAY NOW</button></td></tr>
-        <tr><td>201 Pool</td><td>6 Players</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(201, 6)">PLAY NOW</button></td></tr>
+        <tr><td>101 Pool</td><td>2P (1 Bot)</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(101, 2)">PLAY NOW</button></td></tr>
+        <tr><td>201 Pool</td><td>2P (1 Bot)</td><td>₹0.5</td><td>₹0.85</td><td><button class="btn-green" onclick="joinGame(201, 2)">PLAY NOW</button></td></tr>
+        <tr><td>101 Pool</td><td>6P (5 Bots)</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(101, 6)">PLAY NOW</button></td></tr>
+        <tr><td>201 Pool</td><td>6P (5 Bots)</td><td>₹0.5</td><td>₹2.55</td><td><button class="btn-green" onclick="joinGame(201, 6)">PLAY NOW</button></td></tr>
       </tbody>
     </table>
   </div>
@@ -75,8 +71,8 @@
   <!-- SCREEN 3: ACTIVE GAMEPLAY TABLE -->
   <div id="game-screen" class="screen">
     <div class="topbar">
-      <div id="room-title">Pool Rummy</div>
-      <div id="turn-indicator" class="status-bar">Waiting for players...</div>
+      <div id="room-title" style="font-size:13px;font-weight:bold;">Pool Rummy</div>
+      <div id="turn-indicator" class="status-bar">Assigning bots...</div>
       <div>
         <button class="btn-orange" onclick="sortHand()">Sort</button>
         <button class="btn-green" onclick="discardSelected()">Discard</button>
@@ -84,18 +80,18 @@
     </div>
 
     <div class="felt">
-      <div id="opponents-bar" class="status-bar">Players seated: 1</div>
+      <div id="opponents-bar" class="status-bar">Seating players...</div>
 
       <div class="center-decks">
-        <div>
+        <div style="text-align:center;">
           <small>Wild Joker</small>
           <div id="wild-slot" class="deck-box">-</div>
         </div>
-        <div>
+        <div style="text-align:center;">
           <small>Closed Deck</small>
           <div class="deck-box closed-deck" onclick="drawClosed()">ROZ</div>
         </div>
-        <div>
+        <div style="text-align:center;">
           <small>Open Deck</small>
           <div id="open-slot" class="deck-box" onclick="drawOpen()">-</div>
         </div>
@@ -106,13 +102,23 @@
   </div>
 
 <script>
-  const socket = io();
+  const socket = io({ transports: ['websocket', 'polling'] });
   const username = "USER_" + Math.floor(10000 + Math.random() * 90000);
   document.getElementById('player-name').innerText = username;
 
   let currentRoom = null;
   let myHand = [];
   let selectedCardId = null;
+
+  socket.on('connect', () => {
+    document.getElementById('conn-status').innerText = 'Online ●';
+    document.getElementById('conn-status').style.color = '#4caf50';
+  });
+
+  socket.on('disconnect', () => {
+    document.getElementById('conn-status').innerText = 'Reconnecting...';
+    document.getElementById('conn-status').style.color = '#ff5252';
+  });
 
   function showScreen(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -128,20 +134,22 @@
   socket.on('room_update', (data) => {
     currentRoom = data.room_id;
     document.getElementById('opponents-bar').innerText =
-      `Players (${data.players.length}/${data.max_players}): ` +
-      data.players.map(p => `${p.name} [PTS:${p.pts}]`).join(' | ');
+      data.players.map(p => `${p.name}${p.is_bot ? ' (Bot)' : ''} [PTS:${p.pts}]`).join(' | ');
   });
 
   socket.on('deal_cards', (data) => {
+    currentRoom = data.room_id;
     myHand = data.hand;
     renderCardBox('wild-slot', data.wild_joker);
     renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText = `Turn: ${data.active_player}`;
+    document.getElementById('turn-indicator').innerText =
+      data.active_player === username ? 'YOUR TURN: Draw a card' : `Turn: ${data.active_player}`;
     renderHand();
   });
 
   socket.on('card_drawn', (data) => {
     myHand.push(data.card);
+    document.getElementById('turn-indicator').innerText = 'Select 1 card & tap Discard';
     renderHand();
   });
 
@@ -151,7 +159,8 @@
 
   socket.on('turn_changed', (data) => {
     renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText = `Turn: ${data.active_player}`;
+    const label = data.active_player === username ? 'YOUR TURN: Draw a card' : `Turn: ${data.active_player}`;
+    document.getElementById('turn-indicator').innerText = data.bot_action ? `${data.bot_action} → ${label}` : label;
   });
 
   function renderCardBox(elementId, card) {
@@ -183,11 +192,19 @@
     renderHand();
   }
 
-  function drawClosed() { socket.emit('draw_closed', { room_id: currentRoom }); }
-  function drawOpen() { socket.emit('draw_open', { room_id: currentRoom }); }
+  function drawClosed() {
+    if (myHand.length !== 13) return alert('Already drew a card! Select 1 card and tap Discard.');
+    socket.emit('draw_closed', { room_id: currentRoom });
+  }
+
+  function drawOpen() {
+    if (myHand.length !== 13) return alert('Already drew a card! Select 1 card and tap Discard.');
+    socket.emit('draw_open', { room_id: currentRoom });
+  }
 
   function discardSelected() {
-    if (!selectedCardId) return alert('Select a card to discard first!');
+    if (myHand.length !== 14) return alert('Draw from Closed or Open Deck first!');
+    if (!selectedCardId) return alert('Tap a card in your hand to select it first!');
     socket.emit('discard_card', { room_id: currentRoom, card_id: selectedCardId });
     myHand = myHand.filter(c => c.id !== selectedCardId);
     selectedCardId = null;
