@@ -17,7 +17,7 @@ mem_handler = MemoryLogHandler()
 mem_handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s'))
 logger.addHandler(mem_handler)
 
-app = Flask(__name__, template_folder='.', static_folder='.', static_url_path='')
+
 
 
 SUITS = ['♠', '♥', '♦', '♣']
@@ -63,10 +63,16 @@ def handle_exception(e):
     logger.error(f"Server Error: {err_trace}")
     return jsonify({'error': str(e), 'trace': err_trace}), 500
 
+app = Flask(__name__, template_folder='.', static_folder='.', static_url_path='')
+
 @app.route('/')
 def index():
-    logger.info("GET / -> Serving index.html")
-    return render_template('index.html')
+    for path in ['templates/index.html', 'Template/index.html', 'index.html']:
+        if os.path.exists(path):
+            logger.info(f"GET / -> Serving {path}")
+            return render_template(path)
+    return jsonify({'error': 'index.html not found in root, templates/, or Template/'}), 404
+
 
 @app.route('/logs')
 def view_logs():
