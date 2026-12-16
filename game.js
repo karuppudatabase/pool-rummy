@@ -155,18 +155,19 @@ function renderHand() {
     const cardsRow = document.createElement('div');
     cardsRow.className = 'group-cards';
 
-    group.forEach(card => {
+    group.forEach((card, cIdx) => {
       const isRed = card.suit === '♥' || card.suit === '♦';
       const isWild = card.suit === 'JOKER' || card.rank === wildRank;
       const isSelected = selectedCardIds.has(card.id);
       const suitTxt = card.suit === 'JOKER' ? '🃏' : card.suit;
       const el = document.createElement('div');
-      el.className = `card ${isRed ? 'red' : ''} ${isSelected ? 'selected' : ''}`;
+      el.className = 'card ' + (isRed ? 'red' : '') + ' ' + (isSelected ? 'selected' : '');
       el.draggable = true;
       el.ondragstart = () => { draggedCardId = card.id; };
-      el.innerHTML = `<span>${card.rank}</span><span>${suitTxt}</span>${isWild ? '<span class="joker-badge">J</span>' : ''}`;
+      el.innerHTML = '<span>' + card.rank + '</span><span>' + suitTxt + '</span>' + (isWild ? '<span class="joker-badge">J</span>' : '');
 
       el.onclick = () => {
+        // Toggle card selection when tapped
         if (selectedCardIds.has(card.id)) {
           selectedCardIds.delete(card.id);
         } else {
@@ -179,8 +180,8 @@ function renderHand() {
     });
 
     const labelDiv = document.createElement('div');
-    labelDiv.className = `group-label ${evalRes.valid ? 'lbl-valid' : 'lbl-invalid'}`;
-    labelDiv.innerText = selectedCardIds.size > 0 ? `${evalRes.label} (Move +)` : evalRes.label;
+    labelDiv.className = 'group-label ' + (evalRes.valid ? 'lbl-valid' : 'lbl-invalid');
+    labelDiv.innerText = selectedCardIds.size > 0 ? evalRes.label + ' (Move Here)' : evalRes.label;
     labelDiv.onclick = () => moveSelectedToGroup(gIdx);
 
     groupDiv.appendChild(cardsRow);
@@ -189,43 +190,25 @@ function renderHand() {
   });
 }
 
-function groupSelectedCards() {
+// Move selected card(s) directly into the NEXT set/group (cycles back to first set at the end)
+function moveSelectedToNextSet() {
   if (selectedCardIds.size === 0) {
-    return alert('Tap 3 or 4 cards in your hand first, then tap "Group Selected" to make a Set or Sequence!');
+    return alert('Tap 1 or more cards first, then tap "Move Next →" to shift them into the next set!');
   }
 
-  const extracted = [];
-  cardGroups = cardGroups.map(g => {
-    const keep = [];
-    g.forEach(c => {
-      if (selectedCardIds.has(c.id)) {
-        extracted.push(c);
-      } else {
-        keep.push(c);
-      }
-    });
-    return keep;
-  }).filter(g => g.length > 0);
-
-  if (extracted.length > 0) {
-    extracted.sort((a, b) => RANK_ORDER[a.rank] - RANK_ORDER[b.rank]);
-    cardGroups.unshift(extracted);
+  // Find the group index of the first selected card
+  let currentGroupIdx = 0;
+  for (let i = 0; i < cardGroups.length; i++) {
+    if (cardGroups.at(i).some(c => selectedCardIds.has(c.id))) {
+      currentGroupIdx = i;
+      break;
+    }
   }
 
-  selectedCardIds.clear();
-  updateSelectionButton();
-  renderHand();
-}
-
-function moveSelectedToGroup(targetGroupIdx) {
-  if (selectedCardIds.size === 0) return;
-
-  const targetGroupRef = cardGroups[targetGroupIdx];
-  const extracted = [];
-
+  // Extract all selected cards
+  const extracted = new Array();
   cardGroups = cardGroups.map(g => {
-    if (g === targetGroupRef) return g;
-    const keep = [];
+    const keep = new Array();
     g.forEach(c => {
       if (selectedCardIds.has(c.id)) {
         extracted.push(c);
@@ -235,6 +218,44 @@ function moveSelectedToGroup(targetGroupIdx) {
     });
     return keep;
   });
+
+  // Target the next group (or create a new set if only 1 group exists)
+  if (cardGroups.length <= 1) {
+    cardGroups = cardGroups.filter(g => g.length > 0);
+    cardGroups.push(extracted);
+  } else {
+    const nextIdx = (currentGroupIdx + 1) % cardGroups.length;
+    extracted.forEach(c => cardGroups.at(nextIdx).push(c));
+    cardGroups = cardGroups.filter(g => g.length > 0);
+  }
+
+  // Keep cards selected so you can tap "Move Next →" repeatedly to hop across sets!
+  updateSelectionButton();
+  renderHand();
+}
+
+function moveSelectedToGroup(targetGroupIdx) {
+  if (selectedCardIds.size === 0) return;
+  const targetGroupRef = cardGroups.at(targetGroupIdx);
+  const extracted = new Array();
+
+  cardGroups = cardGroups.map(g => {
+    if (g === targetGroupRef) return g;
+    const keep = new Array();
+    g.forEach(c => {
+      if (selectedCardIds.has(c.id)) extracted.push(c);
+      else keep.push(c);
+    });
+    return keep;
+  });
+
+  extracted.forEach(c => targetGroupRef.push(c));
+  cardGroups = cardGroups.filter(g => g.length > 0);
+  selectedCardIds.clear();
+  updateSelectionButton();
+  renderHand();
+}
+
 
   extracted.forEach(c => targetGroupRef.push(c));
   cardGroups = cardGroups.filter(g => g.length > 0);
