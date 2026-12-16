@@ -441,6 +441,41 @@ def route_check_code():
 
     output = "\n".join(report) if report else "No .py, .html, or .js files found."
     return f"<pre style='background:#0b0f19;color:#38bdf8;padding:16px;font-family:monospace;font-size:13px;'>{output}</pre>"
+@app.route('/test-api')
+@app.route('/test_api')
+def test_all_apis():
+    results = []
+    with app.test_client() as client:
+        # 1. Test /api/join
+        res_join = client.post('/api/join', json={'pool_type': 101, 'max_players': 2, 'prize': 0.85, 'username': 'TEST_USER'})
+        join_data = res_join.get_json() or {}
+        room_id = join_data.get('room_id')
+        results.append(f"[{'OK' if res_join.status_code == 200 and room_id else 'FAIL'}] POST /api/join -> HTTP {res_join.status_code} (room_id={room_id})")
+
+        if room_id:
+            # 2. Test /api/draw
+            res_draw = client.post('/api/draw', json={'room_id': room_id, 'source': 'closed'})
+            draw_data = res_draw.get_json() or {}
+            drawn_card = draw_data.get('card')
+            results.append(f"[{'OK' if res_draw.status_code == 200 and drawn_card else 'FAIL'}] POST /api/draw -> HTTP {res_draw.status_code} (card={drawn_card})")
+
+            # 3. Test /api/discard
+            if drawn_card:
+                res_disc = client.post('/api/discard', json={'room_id': room_id, 'card_id': drawn_card['id']})
+                results.append(f"[{'OK' if res_disc.status_code == 200 else 'FAIL'}] POST /api/discard -> HTTP {res_disc.status_code}")
+
+            # 4. Test /api/drop
+            res_drop = client.post('/api/drop', json={'room_id': room_id})
+            drop_data = res_drop.get_json() or {}
+            results.append(f"[{'OK' if res_drop.status_code == 200 else 'FAIL'}] POST /api/drop -> HTTP {res_drop.status_code} ({drop_data.get('message')})")
+
+            # 5. Test /api/declare
+            res_decl = client.post('/api/declare', json={'room_id': room_id, 'is_valid': False, 'deadwood': 45})
+            decl_data = res_decl.get_json() or {}
+            results.append(f"[{'OK' if res_decl.status_code == 200 else 'FAIL'}] POST /api/declare -> HTTP {res_decl.status_code} ({decl_data.get('message')})")
+
+    output = "\n".join(results)
+    return render_template('return.html', output=output)
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
