@@ -102,14 +102,7 @@ def serve_game_js():
         return send_file(js_path, mimetype='application/javascript')
     return jsonify({'error': 'game.js not found'}), 404
 
-@app.route('/check_code')
-@app.route('/check-code')
-def route_check_code():
-    if check_code:
-        output = check_code.run_checks()
-    else:
-        output = "check_code.py not found in root folder."
-    return f"<pre style='background:#0b0f19;color:#38bdf8;padding:16px;font-family:monospace;font-size:13px;'>{output}</pre>"
+
 
 @app.route('/logs')
 @app.route('/api/logs')
