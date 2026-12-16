@@ -10,15 +10,16 @@
     .screen { display: none; width: 100vw; height: 100vh; padding: 8px; }
     .active { display: flex; flex-direction: column; }
 
-    .topbar { display: flex; justify-content: space-between; align-items: center; background: #1f2a44; padding: 6px 10px; border-radius: 8px; gap: 6px; flex-wrap: wrap; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; background: #1f2a44; padding: 6px 10px; border-radius: 8px; gap: 5px; flex-wrap: wrap; }
     .btn-green { background: #4caf50; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
     .btn-orange { background: #e69d35; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
+    .btn-blue { background: #2563eb; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
     .btn-red { background: #d32f2f; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
     .btn-gray { background: #475569; color: white; border: none; padding: 7px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
 
     .modes { display: flex; gap: 16px; justify-content: center; align-items: center; flex: 1; }
     .mode-card { width: 160px; height: 150px; background: #243356; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #3c5385; text-align: center; }
-    .mode-card:hover, .mode-card:active { border-color: #4caf50; transform: scale(1.04); }
+    .mode-card:hover { border-color: #4caf50; transform: scale(1.04); }
 
     table { width: 100%; border-collapse: collapse; margin-top: 10px; background: #1c2742; font-size: 14px; }
     th, td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #2e3e66; }
@@ -35,17 +36,18 @@
     .finish-slot { background: rgba(255, 215, 0, 0.15); border: 2px dashed #ffeb3b; color: #ffeb3b; }
 
     .groups-wrapper { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; justify-content: center; width: 100%; }
-    .card-group { display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.25); padding: 4px; border-radius: 8px; }
+    .card-group { display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.28); padding: 4px; border-radius: 8px; border: 1px solid transparent; }
+    .card-group.drop-target { border-color: #38bdf8; background: rgba(56, 189, 248, 0.18); }
     .group-cards { display: flex; }
-    .group-cards .card { margin-left: -14px; }
+    .group-cards .card { margin-left: -12px; }
     .group-cards .card:first-child { margin-left: 0; }
 
-    .card { width: 52px; height: 74px; background: #fff; color: #111; border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.5); user-select: none; position: relative; }
+    .card { width: 52px; height: 74px; background: #fff; color: #111; border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px; font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.5); user-select: none; position: relative; transition: transform 0.12s; }
     .card.red { color: #d32f2f; }
-    .card.selected { transform: translateY(-12px); border: 2px solid #ffeb3b; z-index: 5; }
+    .card.selected { transform: translateY(-14px); border: 2.5px solid #ffeb3b; box-shadow: 0 6px 12px rgba(255,235,59,0.55); z-index: 5; }
     .joker-badge { position: absolute; bottom: 2px; right: 3px; background: #ffeb3b; color: #000; font-size: 9px; padding: 1px 3px; border-radius: 3px; }
 
-    .group-label { width: 100%; text-align: center; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 4px; margin-top: 3px; cursor: pointer; }
+    .group-label { width: 100%; text-align: center; font-size: 11px; font-weight: bold; padding: 3px 6px; border-radius: 4px; margin-top: 3px; cursor: pointer; }
     .lbl-valid { background: #65a30d; color: #fff; }
     .lbl-invalid { background: #dc2626; color: #fff; }
     .status-bar { background: rgba(0,0,0,0.65); padding: 4px 10px; border-radius: 14px; font-size: 12px; }
@@ -94,8 +96,8 @@
       <div id="room-title" style="font-size:12px;font-weight:bold;">Pool Rummy</div>
       <div id="turn-indicator" class="status-bar">Starting...</div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        <button class="btn-blue" id="group-selected-btn" onclick="groupSelectedCards()">Group Selected (0)</button>
         <button class="btn-orange" onclick="autoGroupHand()">Auto Group</button>
-        <button class="btn-orange" onclick="createNewGroup()">+ Group</button>
         <button class="btn-green" onclick="discardSelected()">Discard</button>
         <button class="btn-red" onclick="declareShow()">Declare</button>
         <button class="btn-gray" onclick="window.open('/logs', '_blank')">Logs</button>
@@ -128,286 +130,6 @@
     </div>
   </div>
 
-<script>
-  window.onerror = function(message, source, lineno) {
-    alert('JS Error (Line ' + lineno + '): ' + message);
-    fetch('/api/client-log', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ msg: 'JS Error (Line ' + lineno + '): ' + message })
-    });
-  };
-
-  const username = "USER_" + Math.floor(10000 + Math.random() * 90000);
-  document.getElementById('player-name').innerText = username;
-
-  const RANK_ORDER = {'A':1,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'J':11,'Q':12,'K':13,'PJ':99};
-  const PTS_MAP = {'A':10,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'J':10,'Q':10,'K':10,'PJ':0};
-
-  let currentRoom = null;
-  let wildRank = '';
-  let cardGroups = new Array();
-  let selectedCardId = null;
-
-  function showScreen(id) {
-    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-    document.getElementById(id).classList.add('active');
-  }
-
-  function totalCardsInHand() {
-    return cardGroups.reduce((sum, g) => sum + g.length, 0);
-  }
-
-  function initDefaultGroups(cards) {
-    cardGroups = new Array(
-      cards.slice(0, 3),
-      cards.slice(3, 7),
-      cards.slice(7, 10),
-      cards.slice(10, 13)
-    ).filter(g => g.length > 0);
-  }
-
-  function renderPlayersBar(players) {
-    document.getElementById('opponents-bar').innerHTML = players
-      .map(p => `<div class="seat-badge ${p.eliminated ? 'out' : ''}">${p.name}${p.is_bot ? ' 🤖' : ' (You)'} | PTS: ${p.pts}</div>`)
-      .join('');
-  }
-
-  async function apiCall(endpoint, payload) {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      alert(data.error || 'Server error');
-      return null;
-    }
-    return data;
-  }
-
-  async function joinGame(poolType, maxPlayers) {
-    showScreen('game-screen');
-    document.getElementById('room-title').innerText = `${poolType} Pool (${maxPlayers}P)`;
-    document.getElementById('turn-indicator').innerText = 'Dealing cards...';
-
-    const data = await apiCall('/api/join', { pool_type: poolType, max_players: maxPlayers, username });
-    if (!data) return;
-
-    currentRoom = data.room_id;
-    wildRank = data.wild_joker.rank;
-    selectedCardId = null;
-    initDefaultGroups(data.hand);
-
-    renderPlayersBar(data.players);
-    renderCardBox('wild-slot', data.wild_joker);
-    renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText = 'YOUR TURN: Draw from Closed or Open Deck';
-    renderHand();
-  }
-
-  function renderCardBox(elementId, card) {
-    const box = document.getElementById(elementId);
-    if (!card) { box.innerHTML = '-'; return; }
-    const isRed = card.suit === '♥' || card.suit === '♦';
-    box.innerHTML = `<div class="card ${isRed ? 'red' : ''}"><span>${card.rank}</span><span>${card.suit === 'JOKER' ? '🃏' : card.suit}</span></div>`;
-  }
-
-  function evaluateGroup(cards) {
-    const nonJokers = cards.filter(c => c.suit !== 'JOKER' && c.rank !== wildRank);
-    const jokersCount = cards.length - nonJokers.length;
-
-    if (cards.length < 3) {
-      const pts = nonJokers.reduce((s, c) => s + PTS_MAP[c.rank], 0);
-      return { label: `Invalid(${pts})`, valid: false, type: 'invalid', pts };
-    }
-
-    if (jokersCount === 0) {
-      const firstSuit = nonJokers.at(0).suit;
-      const sameSuit = nonJokers.every(c => c.suit === firstSuit);
-      if (sameSuit && isConsecutive(nonJokers, 0)) {
-        return { label: 'Pure Sequence', valid: true, type: 'pure', pts: 0 };
-      }
-    }
-
-    if (nonJokers.length > 0) {
-      const firstCard = nonJokers.at(0);
-      const sameSuit = nonJokers.every(c => c.suit === firstCard.suit);
-      if (sameSuit && isConsecutive(nonJokers, jokersCount)) {
-        return { label: 'Sequence', valid: true, type: 'seq', pts: 0 };
-      }
-
-      const sameRank = nonJokers.every(c => c.rank === firstCard.rank);
-      const uniqueSuits = new Set(nonJokers.map(c => c.suit)).size === nonJokers.length;
-      if (cards.length <= 4 && sameRank && uniqueSuits) {
-        return { label: 'Set', valid: true, type: 'set', pts: 0 };
-      }
-    }
-
-    const pts = nonJokers.reduce((s, c) => s + PTS_MAP[c.rank], 0);
-    return { label: `Invalid(${pts})`, valid: false, type: 'invalid', pts };
-  }
-
-  function isConsecutive(nonJokers, jokersAvailable) {
-    const ranksLowAce = nonJokers.map(c => RANK_ORDER[c.rank]).sort((a, b) => a - b);
-    const ranksHighAce = nonJokers.map(c => c.rank === 'A' ? 14 : RANK_ORDER[c.rank]).sort((a, b) => a - b);
-    return checkGaps(ranksLowAce, jokersAvailable) || checkGaps(ranksHighAce, jokersAvailable);
-  }
-
-  function checkGaps(sortedNums, jokersAvailable) {
-    let gaps = 0;
-    for (let i = 1; i < sortedNums.length; i++) {
-      const diff = sortedNums.at(i) - sortedNums.at(i - 1);
-      if (diff === 0) return false;
-      gaps += (diff - 1);
-    }
-    return gaps <= jokersAvailable;
-  }
-
-  function renderHand() {
-    const container = document.getElementById('hand-container');
-    container.innerHTML = '';
-
-    cardGroups.forEach((group, gIdx) => {
-      if (group.length === 0) return;
-      const evalRes = evaluateGroup(group);
-
-      const groupDiv = document.createElement('div');
-      groupDiv.className = 'card-group';
-
-      const cardsRow = document.createElement('div');
-      cardsRow.className = 'group-cards';
-
-      group.forEach(card => {
-        const isRed = card.suit === '♥' || card.suit === '♦';
-        const isWild = card.suit === 'JOKER' || card.rank === wildRank;
-        const el = document.createElement('div');
-        el.className = `card ${isRed ? 'red' : ''} ${selectedCardId === card.id ? 'selected' : ''}`;
-        el.innerHTML = `<span>${card.rank}</span><span>${card.suit === 'JOKER' ? '🃏' : card.suit}</span>${isWild ? '<span class="joker-badge">J</span>' : ''}`;
-        el.onclick = () => {
-          selectedCardId = (selectedCardId === card.id) ? null : card.id;
-          renderHand();
-        };
-        cardsRow.appendChild(el);
-      });
-
-      const labelDiv = document.createElement('div');
-      labelDiv.className = `group-label ${evalRes.valid ? 'lbl-valid' : 'lbl-invalid'}`;
-      labelDiv.innerText = evalRes.label;
-      labelDiv.onclick = () => moveSelectedToGroup(gIdx);
-
-      groupDiv.appendChild(cardsRow);
-      groupDiv.appendChild(labelDiv);
-      container.appendChild(groupDiv);
-    });
-  }
-
-  function moveSelectedToGroup(targetGroupIdx) {
-    if (!selectedCardId) return;
-    let movedCard = null;
-    cardGroups = cardGroups.map(g => {
-      const idx = g.findIndex(c => c.id === selectedCardId);
-      if (idx !== -1) movedCard = g.splice(idx, 1).at(0);
-      return g;
-    });
-    if (movedCard) {
-      cardGroups.at(targetGroupIdx).push(movedCard);
-      cardGroups = cardGroups.filter(g => g.length > 0);
-      selectedCardId = null;
-      renderHand();
-    }
-  }
-
-  function createNewGroup() {
-    if (!selectedCardId) return alert('Tap a card first, then tap "+ Group" to separate it!');
-    let movedCard = null;
-    cardGroups = cardGroups.map(g => {
-      const idx = g.findIndex(c => c.id === selectedCardId);
-      if (idx !== -1) movedCard = g.splice(idx, 1).at(0);
-      return g;
-    }).filter(g => g.length > 0);
-
-    if (movedCard) {
-      cardGroups.push(new Array(movedCard));
-      selectedCardId = null;
-      renderHand();
-    }
-  }
-
-  function autoGroupHand() {
-    const allCards = cardGroups.flat();
-    const bySuit = {
-      '♠': new Array(),
-      '♥': new Array(),
-      '♣': new Array(),
-      '♦': new Array(),
-      'JOKER': new Array()
-    };
-    allCards.forEach(c => bySuit[c.suit].push(c));
-    Object.values(bySuit).forEach(arr => arr.sort((a, b) => RANK_ORDER[a.rank] - RANK_ORDER[b.rank]));
-    cardGroups = Object.values(bySuit).filter(g => g.length > 0);
-    selectedCardId = null;
-    renderHand();
-  }
-
-  async function drawCard(source) {
-    if (totalCardsInHand() !== 13) return alert('Already drew a card! Select 1 card and tap Discard or Declare.');
-    const data = await apiCall('/api/draw', { room_id: currentRoom, source });
-    if (!data) return;
-
-    cardGroups.at(-1).push(data.card);
-    renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText = 'Select 1 card → Tap Discard or Declare';
-    renderHand();
-  }
-
-  async function discardSelected() {
-    if (totalCardsInHand() !== 14) return alert('Draw a card from Closed or Open Deck first!');
-    if (!selectedCardId) return alert('Tap a card in your hand first!');
-
-    const data = await apiCall('/api/discard', { room_id: currentRoom, card_id: selectedCardId });
-    if (!data) return;
-
-    cardGroups = cardGroups.map(g => g.filter(c => c.id !== selectedCardId)).filter(g => g.length > 0);
-    selectedCardId = null;
-    renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText = `${data.last_bot_action} → YOUR TURN`;
-    renderHand();
-  }
-
-  async function declareShow() {
-    if (totalCardsInHand() !== 14) {
-      return alert('Draw a card first (14 cards), select your 14th finish card, and then tap Declare!');
-    }
-    if (!selectedCardId) {
-      return alert('Tap the 14th card you want to drop into the Finish Slot before tapping Declare!');
-    }
-
-    const remainingGroups = cardGroups
-      .map(g => g.filter(c => c.id !== selectedCardId))
-      .filter(g => g.length > 0);
-
-    const evaluations = remainingGroups.map(g => evaluateGroup(g));
-    const hasPureSeq = evaluations.some(e => e.type === 'pure');
-    const seqCount = evaluations.filter(e => e.type === 'pure' || e.type === 'seq').length;
-    const allValid = evaluations.every(e => e.valid);
-    const isValidShow = hasPureSeq && seqCount >= 2 && allValid;
-    const deadwood = evaluations.reduce((sum, e) => sum + e.pts, 0);
-
-    const data = await apiCall('/api/declare', { room_id: currentRoom, is_valid: isValidShow, deadwood });
-    if (!data) return;
-
-    alert(data.message);
-    selectedCardId = null;
-    wildRank = data.wild_joker.rank;
-    initDefaultGroups(data.hand);
-    renderPlayersBar(data.players);
-    renderCardBox('wild-slot', data.wild_joker);
-    renderCardBox('open-slot', data.open_top);
-    document.getElementById('turn-indicator').innerText = 'New Round Started! YOUR TURN';
-    renderHand();
-  }
-</script>
+  <script src="/static/game.js"></script>
 </body>
 </html>
