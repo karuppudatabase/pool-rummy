@@ -9,10 +9,20 @@ page_bp = Blueprint('page_bp', __name__)
 
 @page_bp.route('/')
 def index():
+    if find_file('base.html'):
+        return render_template('base.html')
     html_path = find_file('index.html')
     if html_path:
         return send_file(html_path)
-    return jsonify({'error': 'index.html not found'}), 404
+    return jsonify({'error': 'base.html or index.html not found'}), 404
+
+
+@page_bp.route('/style.css')
+def serve_style_css():
+    css_path = find_file('style.css')
+    if css_path:
+        return send_file(css_path, mimetype='text/css')
+    return jsonify({'error': 'style.css not found'}), 404
 
 
 @page_bp.route('/route')
@@ -40,15 +50,7 @@ def serve_game_js():
 @page_bp.route('/check_logs')
 def view_logs():
     logs_text = "\n".join(server_logs) if server_logs else "No logs recorded yet."
-    return f"""<!DOCTYPE html>
-<html>
-<head><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Logs</title></head>
-<body style="background:#0b0f19;color:#38bdf8;font-family:monospace;padding:14px;">
-  <button onclick="location.reload()">Refresh</button>
-  <button onclick="location.href='/'">Back to Game</button>
-  <button onclick="location.href='/routes'">Routes</button>
-  <pre style="margin-top:12px;white-space:pre-wrap;">{logs_text}</pre>
-</body></html>"""
+    return render_template('logs.html', logs_text=logs_text)
 
 
 @page_bp.route('/api/client-log', methods=['POST'])
@@ -117,7 +119,7 @@ def route_check_code():
                     report.append(f"[OK] {rel_path}")
 
     output = "\n".join(report) if report else "No files found."
-    return f"<pre style='background:#0b0f19;color:#38bdf8;padding:16px;font-family:monospace;font-size:13px;'>{output}</pre>"
+    return render_template('check_code.html', output=output)
 
 
 @page_bp.route('/test-api')
@@ -149,6 +151,4 @@ def test_all_apis():
             results.append(f"[{'OK' if res_decl.status_code == 200 else 'FAIL'}] POST /api/declare -> HTTP {res_decl.status_code} ({decl_data.get('message')})")
 
     output = "\n".join(results)
-    if find_file('return.html'):
-        return render_template('return.html', output=output)
-    return f"<pre style='background:#0b0f19;color:#4caf50;padding:16px;font-family:monospace;font-size:13px;'>{output}</pre>"
+    return render_template('return.html', output=output)
